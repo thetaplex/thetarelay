@@ -1,5 +1,5 @@
 version = 1
-revision = 2
+revision = 5
 requires-python = ">=3.13"
 resolution-markers = [
     "python_full_version >= '3.15'",
@@ -611,7 +611,7 @@ wheels = [
 
 [[package]]
 name = "headroom-ai"
-version = "0.42.0"
+version = "0.45.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ast-grep-cli" },
@@ -627,13 +627,13 @@ dependencies = [
     { name = "tomlkit" },
     { name = "truststore" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/c7/8c/90733323fd1f65cc815e3bc0722823b263fcd04cb8ae1f4b3faab1e4dc5a/headroom_ai-0.42.0.tar.gz", hash = "sha256:ee69710457e0e860dadf78bebf891847a62f1f46adafc033e0e6a26dee451f04", size = 3467391, upload-time = "2026-10-26T23:16:18.549Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/32/07/e9412179a76a5db08aee1160f4bfce027a41c978527723c6ca14804add44/headroom_ai-0.45.0.tar.gz", hash = "sha256:98702fcc5dae57592d71166aed035b2269e1875863febfca8a2a1fae8bae8e9d", size = 3645403, upload-time = "2026-11-22T01:36:45.478Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/35/90/ad2ddb1f4aee89cf0cab9b05c030ba7d9f553f2a0340f9cca9083e0751b1/headroom_ai-0.42.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:531f25f0a1bed35130301c3219fc94391a72f1b550c4ad456af6ed2345d1ef05", size = 15609111, upload-time = "2026-10-26T23:16:05.029Z" },
-    { url = "https://files.pythonhosted.org/packages/fe/d1/3449535c6776f106687ff58bfee0a626176069c0b884721ac839dc653ed7/headroom_ai-0.42.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:b175cccbfb8cbcabd0a9e9406379eee910d10fe14130f55b7beabec62194a48e", size = 15605050, upload-time = "2026-10-26T23:16:08.108Z" },
-    { url = "https://files.pythonhosted.org/packages/c1/cc/f54d9d36bfb8acbbca5f56ff800a27c83d2488c4c3f900ac1a2564ba61a9/headroom_ai-0.42.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:82972c52804f7d691dcf73b8f32acbd754b8c2262e56b2365d0741d99e517db8", size = 15598366, upload-time = "2026-10-26T23:16:10.739Z" },
-    { url = "https://files.pythonhosted.org/packages/82/76/34c9b66a878b7ce69aa27761c41f341a8863945f2a681f8d2920c778c3d7/headroom_ai-0.42.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:fbb3ceb8f6c3f208edcc3aad43c0e03e0db45636d9d2061525ad0d0a166da146", size = 15776655, upload-time = "2026-10-26T23:16:13.323Z" },
-    { url = "https://files.pythonhosted.org/packages/21/21/233710bc313c07cf652ed4234574f8906becdbe22b559413394e775fd8eb/headroom_ai-0.42.0-cp310-abi3-win_amd64.whl", hash = "sha256:df31ddff684f8a8f1001d3ab2b04c6b508dfc32e6d7ff3464cf669b7085deb63", size = 15724229, upload-time = "2026-10-26T23:16:16.072Z" },
+    { url = "https://files.pythonhosted.org/packages/30/81/47813dbd1591c3fc72dd430a293adbc1c913b198849b27eba2bb361d94fe/headroom_ai-0.45.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:8a7d039f3f99664b9f8518e1dcb966363d67c75e33a8f28e08c8f2ebc50f2f19", size = 15785361, upload-time = "2026-11-22T01:36:32.181Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/38/1530981783c165d4350a5aee0556662ea6459d8edebbc64466acb26f7861/headroom_ai-0.45.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:3b7f9ee266039ab5a8b10c5da5868f9b640f1f949d34005dc26362be526a5165", size = 15779304, upload-time = "2026-11-22T01:36:35.343Z" },
+    { url = "https://files.pythonhosted.org/packages/15/8b/8ee31bb6164670f91734b6580422bf2fb5e50517df9494c383afa6a3e459/headroom_ai-0.45.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:61bf883957bcd81d3f0ca08f2e0d1af6828fd710ec7dad2a07efe7998b7eb17b", size = 15775410, upload-time = "2026-11-22T01:36:37.73Z" },
+    { url = "https://files.pythonhosted.org/packages/26/bc/aee4580f537985e7b9fa03b5ef2300f9e03828455c457e660911c25e2d6e/headroom_ai-0.45.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:75c386fb9d9124ea9259a61567ffa46128759f2695691459c6e7d751f9d4c2ca", size = 15952938, upload-time = "2026-11-22T01:36:40.59Z" },
+    { url = "https://files.pythonhosted.org/packages/46/c1/7f37945c519f6d6663f9e93f490416473f31fb089f04a78b3619548b009d/headroom_ai-0.45.0-cp310-abi3-win_amd64.whl", hash = "sha256:9ddcf12e6a70c73525783a7db31b7261a612215e47dcedec2e94d72260aa2648", size = 15895937, upload-time = "2026-11-22T01:36:43.164Z" },
 ]
 
 [[package]]
