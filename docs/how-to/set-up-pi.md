@@ -137,3 +137,11 @@ OpenRouter cost.
 | The proxy log shows `headroom-ai not installed` | Install again with the `[headroom]` extra, as in step 2. |
 | `cached_tokens` in the turn log stays near 0 for frontier requests | Headroom can change earlier messages, and then the frontier prompt cache does not match. Start the proxy with `--no-headroom-middleware` and compare. |
 | Pi cannot connect | The proxy does not run. Do step 3 again. |
+
+## See your savings
+
+```sh
+thetarelay report ~/thetarelay-turns.jsonl
+```
+
+See [Check your savings](check-your-savings.md).

@@ -4,6 +4,8 @@ ThetaRelay is tested to reduce cost with one setup: **Claude Opus 5.5** as the f
 and **Claude Haiku 5.5** as the lite model, both on OpenRouter. These are the defaults. In our
 test, this setup cost 32% less than Opus alone, with the same results.
 
+For the measured results, see [Benchmarks](benchmarks.md).
+
 With other models, ThetaRelay can cost more than no routing. Measure before you change models.
 
 ## Use the tested setup
