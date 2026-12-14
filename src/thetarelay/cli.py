@@ -11,7 +11,7 @@ import sys
 import httpx
 import uvicorn
 
-from .config import RouterConfig
+from .config import RouterConfig, resolve_judge
 from .proxy import create_app
 from .router import ask_judge
 
@@ -67,7 +67,7 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(r, indent=2) if args.json else report.format_text(r))
         return
 
-    cfg = RouterConfig.from_env()
+    cfg = resolve_judge(RouterConfig.from_env())
 
     if args.command == "judge":
         state = {"goal": args.goal, "recent_steps": "", "last_message": args.last_message}
@@ -100,10 +100,17 @@ def main(argv: list[str] | None = None) -> None:
         if cfg.route_mode_reason == "openai frontier model"
         else ""
     )
+    judge_line = (
+        "none (triage)"
+        if cfg.judge_source == "none" and cfg.route_mode == "triage"
+        else "none"
+        if cfg.judge_source == "none"
+        else f"{cfg.judge_model} at {cfg.judge_url} [{cfg.judge_source}] "
+        f"(lite if P(easy) > {cfg.easy_threshold})"
+    )
     print(
         f"thetarelay listening on http://{cfg.host}:{cfg.port}\n"
-        f"  judge:    {cfg.judge_model} at {cfg.judge_url} "
-        f"(lite if P(easy) > {cfg.easy_threshold})\n"
+        f"  judge:    {judge_line}\n"
         f"  lite:     {cfg.lite_model} at {cfg.lite_base_url}\n"
         f"  frontier: {cfg.frontier_model} at {cfg.frontier_base_url}\n"
         f"  route mode: {cfg.route_mode}{note}\n"

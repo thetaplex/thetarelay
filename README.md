@@ -50,7 +50,7 @@ just setup
 
 ## Quickstart
 
-1. Download the judge:
+1. Get a judge. Ollama is optional. At start-up, ThetaRelay uses the first of these: your `THETARELAY_JUDGE_URL`; a local Ollama with `tev1`; the OpenRouter judge, if a tier uses OpenRouter and you have a key. With none of them, it prints a warning and uses `triage` mode. To use Ollama:
 
    ```sh
    ollama pull tev1
