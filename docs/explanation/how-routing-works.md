@@ -51,6 +51,8 @@ A wrong decision has two different costs. An easy step sent to the frontier tier
 only. A hard step sent to the lite tier can cost quality. For this reason every uncertain case
 goes to the frontier tier.
 
+For all rules in one diagram, see [Routing flow](../reference/routing-flow.md).
+
 ## Step groups
 
 ThetaRelay puts each tool call of the agent in one of four groups, from what the call does:
