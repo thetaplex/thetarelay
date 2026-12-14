@@ -117,8 +117,10 @@ Agents add this marker only when they know that the model is an Anthropic model.
 ThetaRelay they do not know, because ThetaRelay picks the model. So if a request has no marker,
 ThetaRelay adds a top-level marker (`"cache_control": {"type": "ephemeral"}`) on both tiers and
 for every model. The provider then puts the cache boundary at the end of the prompt. The system
-prompt and the messages do not change. OpenAI models and Ollama accept the marker; Amazon
-Bedrock's own API rejects it, so do not point a tier at `bedrock-runtime` directly.
+prompt and the messages do not change. OpenAI models and Ollama accept the top-level marker.
+
+On Amazon Bedrock (`bedrock-runtime`), ThetaRelay uses the Bedrock APIs and puts the marker on the
+last block of the last message.
 
 ## Shadow routing
 

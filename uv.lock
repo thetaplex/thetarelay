@@ -1987,6 +1987,9 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+bedrock = [
+    { name = "botocore" },
+]
 headroom = [
     { name = "headroom-ai" },
 ]
@@ -2001,12 +2004,13 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "botocore", marker = "extra == 'bedrock'", specifier = ">=1.40.0" },
     { name = "fastapi", specifier = ">=0.100.0" },
     { name = "headroom-ai", marker = "extra == 'headroom'", specifier = ">=0.30.0" },
     { name = "httpx", specifier = ">=0.25.0" },
     { name = "uvicorn", specifier = ">=0.23.0" },
 ]
-provides-extras = ["headroom"]
+provides-extras = ["bedrock", "headroom"]
 
 [package.metadata.requires-dev]
 dev = [

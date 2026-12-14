@@ -6,6 +6,8 @@ import os
 from dataclasses import dataclass
 from typing import Literal
 
+from .bedrock import is_bedrock_url, is_openai_frontier_model
+
 
 def _env(name: str, default: str) -> str:
     return _raw(name, default).strip()
@@ -123,11 +125,12 @@ class RouterConfig:
     @classmethod
     def from_env(cls) -> RouterConfig:
         frontier_model = _env("THETARELAY_FRONTIER_MODEL", cls.frontier_model)
+        frontier_base_url = _env("THETARELAY_FRONTIER_BASE_URL", cls.frontier_base_url).rstrip("/")
         mode = _env("THETARELAY_ROUTE_MODE", "")
         reason: Literal["set", "default", "openai frontier model"]
         if mode:
             reason = "set"
-        elif frontier_model.startswith("openai/"):
+        elif is_openai_frontier_model(frontier_model):
             mode, reason = "judge", "openai frontier model"
         else:
             mode, reason = cls.route_mode, "default"
@@ -144,12 +147,10 @@ class RouterConfig:
                 "THETARELAY_LITE_MAX_REQUEST_CHARS", cls.lite_max_request_chars
             ),
             lite_timeout_seconds=_env_float("THETARELAY_LITE_TIMEOUT", cls.lite_timeout_seconds),
-            frontier_base_url=_env("THETARELAY_FRONTIER_BASE_URL", cls.frontier_base_url).rstrip(
-                "/"
-            ),
+            frontier_base_url=frontier_base_url,
             frontier_model=frontier_model,
             frontier_api_key=_env("THETARELAY_FRONTIER_API_KEY", "")
-            or _env("OPENROUTER_API_KEY", ""),
+            or ("" if is_bedrock_url(frontier_base_url) else _env("OPENROUTER_API_KEY", "")),
             judge_url=_env("THETARELAY_JUDGE_URL", cls.judge_url),
             judge_model=_env("THETARELAY_JUDGE_MODEL", cls.judge_model),
             judge_api_key=_env("THETARELAY_JUDGE_API_KEY", ""),
