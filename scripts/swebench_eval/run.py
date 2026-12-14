@@ -59,6 +59,14 @@ ARMS: dict[str, dict[str, str]] = {
     "judge": {"THETARELAY_ROUTE_MODE": "judge"},
     "triage": {"THETARELAY_ROUTE_MODE": "triage"},
     "random-hybrid": {"THETARELAY_ROUTE_MODE": "random"},
+    # Control for opus-haiku-t08-confirm: a coin with its observed lite share replaces the
+    # judge and the triage step; the guard and the stop check stay the same.
+    "random-t08": {
+        "THETARELAY_ROUTE_MODE": "random",
+        "THETARELAY_RANDOM_LITE_SHARE": "0.45",
+        "THETARELAY_LITE_GUARD": "irreversible",
+        "THETARELAY_ESCALATE_ON_STOP": "true",
+    },
 }
 
 PROMPT_TEMPLATE = (
@@ -769,6 +777,8 @@ def build_report(
         pairs.append(("opus-haiku-t08", "opus-haiku"))
     if "opus-haiku-t08-confirm" in arm_maps and "opus-haiku-t08" in arm_maps:
         pairs.append(("opus-haiku-t08-confirm", "opus-haiku-t08"))
+    if "opus-haiku-t08-confirm" in arm_maps and "random-t08" in arm_maps:
+        pairs.append(("opus-haiku-t08-confirm", "random-t08"))
     pairs.append(("haiku", "opus"))
     pair_lines: list[str] = []
     for a, b in pairs:

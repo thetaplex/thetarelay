@@ -251,3 +251,19 @@ def test_openai_input_includes_cache(tmp_path: Path) -> None:
     prices = {"input": 5.0, "output": 25.0, "cache_read": 0.5}
     r = build(write(tmp_path, rows), prices=prices)
     assert r["estimate_usd"] == pytest.approx((200 * 5 + 800 * 0.5) / 1e6)
+
+
+def test_headline(tmp_path: Path) -> None:
+    rows = [line(inp=1_000_000, cost=0.01), line("frontier", cost=1.0)]
+    r = build(write(tmp_path, rows))
+    assert r["headline"] == (
+        "ThetaRelay: $1.01 instead of $6.00 all-frontier (\N{MINUS SIGN}83%), "
+        "50% of requests on lite-model, 2 requests."
+    )
+    assert report.format_text(r).splitlines()[0] == r["headline"]
+
+
+def test_headline_unknown_prices(tmp_path: Path) -> None:
+    r = build(write(tmp_path, [line(cost=0.5)]), prices=None)
+    assert "unknown" in r["headline"]
+    assert "instead of" not in r["headline"]

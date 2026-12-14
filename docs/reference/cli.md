@@ -15,6 +15,7 @@ Starts the routing proxy.
 |---|---|---|
 | `--host` | Bind address | `THETARELAY_HOST` or `127.0.0.1` |
 | `--port` | Bind port | `THETARELAY_PORT` or `8788` |
+| `--preset` | `anthropic`: use the Anthropic API for both tiers (see [Configuration](configuration.md#presets)) | `THETARELAY_PRESET` |
 | `--debug` | Flag. Prints one line to standard error for each request. | `THETARELAY_DEBUG` |
 | `--no-headroom-middleware` | Flag. Does not load Headroom compression. | Loads it if installed |
 
@@ -47,6 +48,10 @@ only. See [How to check your savings](../how-to/check-your-savings.md).
 | `--price-cache-read` | Cache read price, USD per million tokens | Input price |
 | `--price-cache-write` | Cache write price, USD per million tokens | Input price |
 | `--json` | Flag. Prints one JSON object in place of the text report. | Text report |
+
+The first line of the text report (and the `headline` field of `--json`) is one sentence to share, for example:
+`ThetaRelay: $2.71 instead of $4.12 all-frontier (−34%), 58% of requests on claude-haiku-5-5, 213 requests.`
+If prices are unknown, it gives the actual cost and says the all-frontier cost is unknown.
 
 The prices apply only if you give both `--price-input` and `--price-output`. They replace the
 OpenRouter lookup.

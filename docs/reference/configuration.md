@@ -12,6 +12,14 @@ ThetaRelay reads its configuration from environment variables when it starts.
 | `THETARELAY_PORT` | `8788` | Bind port. |
 | `THETARELAY_HEADROOM_MIDDLEWARE` | `true` | Loads the Headroom `CompressionMiddleware` if `headroom-ai` is installed. |
 
+## Presets
+
+| Variable | Default | Description |
+|---|---|---|
+| `THETARELAY_PRESET` | Empty | `anthropic`: both tiers use the Anthropic API (`https://api.anthropic.com`), frontier model `claude-opus-5-5`, lite model `claude-haiku-5-5`. The lite key comes from `THETARELAY_LITE_API_KEY`, else `ANTHROPIC_API_KEY`; with neither, start-up fails. Any `THETARELAY_*` variable you set wins over the preset. Same as `thetarelay proxy --preset anthropic`. Without Ollama there is no judge, so ThetaRelay uses `triage`. |
+
+When a tier's base URL is `api.anthropic.com`, its key is sent as `x-api-key` (not `Authorization: Bearer`), and requests carry `anthropic-version` (`2023-06-01` if the agent sent none). The frontier tier forwards the agent's own credentials when `THETARELAY_FRONTIER_API_KEY` is empty; the lite tier never gets them.
+
 ## Lite tier
 
 The lite tier takes the easy requests. It can be a local server (Ollama) or a hosted one

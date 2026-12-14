@@ -13,6 +13,26 @@ import httpx
 
 from .bedrock import is_bedrock_url, is_openai_frontier_model
 
+ANTHROPIC_URL = "https://api.anthropic.com"
+ANTHROPIC_VERSION = "2023-06-01"
+# Preset defaults; an explicit THETARELAY_* variable always wins.
+PRESETS = {
+    "anthropic": {
+        "frontier_base_url": ANTHROPIC_URL,
+        "lite_base_url": ANTHROPIC_URL,
+        "frontier_model": "claude-opus-5-5",
+        "lite_model": "claude-haiku-5-5",
+    }
+}
+
+
+class ConfigError(ValueError):
+    """A start-up setting is missing or invalid; the message is one line for the user."""
+
+
+def is_anthropic_url(url: str) -> bool:
+    return urlparse(url).hostname == "api.anthropic.com"
+
 
 def _env(name: str, default: str) -> str:
     return _raw(name, default).strip()
@@ -107,6 +127,8 @@ class RouterConfig:
     # the frontier tier instead. `writes`: also discard file-editing steps.
     lite_guard: str = "off"
 
+    # Named bundle of defaults ("" or "anthropic"); see `PRESETS`.
+    preset: str = ""
     turn_log_path: str = ""
     debug: bool = False
     enable_headroom_middleware: bool = True
@@ -132,8 +154,26 @@ class RouterConfig:
 
     @classmethod
     def from_env(cls) -> RouterConfig:
-        frontier_model = _env("THETARELAY_FRONTIER_MODEL", cls.frontier_model)
-        frontier_base_url = _env("THETARELAY_FRONTIER_BASE_URL", cls.frontier_base_url).rstrip("/")
+        preset = _env("THETARELAY_PRESET", "")
+        if preset and preset not in PRESETS:
+            raise ConfigError(
+                f"unknown preset {preset!r}; THETARELAY_PRESET must be one of {', '.join(PRESETS)}"
+            )
+        d = PRESETS.get(preset, {})
+        lite_key = _env("THETARELAY_LITE_API_KEY", "")
+        if preset == "anthropic":
+            lite_key = lite_key or _env("ANTHROPIC_API_KEY", "")
+            if not lite_key:
+                raise ConfigError(
+                    "preset anthropic needs an API key: set ANTHROPIC_API_KEY "
+                    "(or THETARELAY_LITE_API_KEY)"
+                )
+        frontier_model = _env(
+            "THETARELAY_FRONTIER_MODEL", d.get("frontier_model", cls.frontier_model)
+        )
+        frontier_base_url = _env(
+            "THETARELAY_FRONTIER_BASE_URL", d.get("frontier_base_url", cls.frontier_base_url)
+        ).rstrip("/")
         mode = _env("THETARELAY_ROUTE_MODE", "")
         reason: Literal["set", "default", "openai frontier model"]
         if mode:
@@ -145,9 +185,12 @@ class RouterConfig:
         return cls(
             host=_env("THETARELAY_HOST", cls.host),
             port=_env_int("THETARELAY_PORT", cls.port),
-            lite_base_url=_env("THETARELAY_LITE_BASE_URL", cls.lite_base_url).rstrip("/"),
-            lite_model=_env("THETARELAY_LITE_MODEL", cls.lite_model),
-            lite_api_key=_env("THETARELAY_LITE_API_KEY", ""),
+            lite_base_url=_env(
+                "THETARELAY_LITE_BASE_URL", d.get("lite_base_url", cls.lite_base_url)
+            ).rstrip("/"),
+            lite_model=_env("THETARELAY_LITE_MODEL", d.get("lite_model", cls.lite_model)),
+            lite_api_key=lite_key,
+            preset=preset,
             lite_disable_thinking=_env_bool(
                 "THETARELAY_LITE_DISABLE_THINKING", cls.lite_disable_thinking
             ),
@@ -158,7 +201,11 @@ class RouterConfig:
             frontier_base_url=frontier_base_url,
             frontier_model=frontier_model,
             frontier_api_key=_env("THETARELAY_FRONTIER_API_KEY", "")
-            or ("" if is_bedrock_url(frontier_base_url) else _env("OPENROUTER_API_KEY", "")),
+            or (
+                ""
+                if is_bedrock_url(frontier_base_url) or is_anthropic_url(frontier_base_url)
+                else _env("OPENROUTER_API_KEY", "")
+            ),
             judge_url=_env("THETARELAY_JUDGE_URL", cls.judge_url),
             judge_source="set" if _env("THETARELAY_JUDGE_URL", "") else "default",
             judge_model=_env("THETARELAY_JUDGE_MODEL", cls.judge_model),

@@ -8,10 +8,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `--preset anthropic` (`THETARELAY_PRESET`): use the Anthropic API for both tiers with `claude-opus-5-5` and `claude-haiku-5-5`; the lite key comes from `ANTHROPIC_API_KEY`. The start-up banner shows the preset.
+- `thetarelay report` starts with a one-sentence savings headline, also in `--json` as `headline`.
 - Automatic judge choice at start-up: `THETARELAY_JUDGE_URL` if set, else Ollama with `tev1`, else the OpenRouter judge (`typesafe/jev-1.14`) when a tier uses OpenRouter and a key is available. With none, ThetaRelay warns and switches `hybrid` to `triage` (OpenAI frontier models: `frontier`) unless `THETARELAY_ROUTE_MODE` is set. Ollama is no longer required. The start-up banner shows the judge source.
 - Native Amazon Bedrock Runtime support on either or both tiers (`https://bedrock-runtime.<region>.amazonaws.com`), so users can mix a Bedrock frontier tier with a local Ollama lite tier. Authenticates with explicit tier keys, `AWS_BEARER_TOKEN_BEDROCK`, AWS environment variables (stdlib SigV4), or the AWS credential chain via the optional `thetarelay[bedrock]` extra (`botocore`). Supports `/v1/messages` to Claude (`InvokeModel` / `InvokeModelWithResponseStream` with block-level prompt caching), `/v1/chat/completions` to OpenAI Bedrock models (`/openai/v1/chat/completions`), and `Converse` / `ConverseStream` for all other Bedrock combinations.
 - Bedrock OpenAI frontier model IDs (`openai.*`, `*.openai.*`) now also default `THETARELAY_ROUTE_MODE` to `judge`.
 - `THETARELAY_ESCALATE_ON_STOP` now confirms a stop instead of always discarding it: the frontier model gets the request with a router note and answers `<EASY/>` if the lite reply was only the final wrap-up (the lite reply is sent), or does the next step itself. The turn log gains `stop_verdict`, `stop_check_cost_usd`, `stop_check_cached_tokens` and `stop_check_cache_write_tokens`; `thetarelay report` counts the check cost.
+
+### Changed
+
+- Tiers on `api.anthropic.com` send their key as `x-api-key` and always carry `anthropic-version`.
 
 ## [0.2.0] - 2026-11-12
 

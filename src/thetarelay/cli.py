@@ -6,12 +6,13 @@ import argparse
 import asyncio
 import json
 import logging
+import os
 import sys
 
 import httpx
 import uvicorn
 
-from .config import RouterConfig, resolve_judge
+from .config import ConfigError, RouterConfig, resolve_judge
 from .proxy import create_app
 from .router import ask_judge
 
@@ -26,6 +27,9 @@ def main(argv: list[str] | None = None) -> None:
     proxy = sub.add_parser("proxy", help="Start the routing proxy (default command)")
     proxy.add_argument("--host", help="Bind host (default: THETARELAY_HOST or 127.0.0.1)")
     proxy.add_argument("--port", type=int, help="Bind port (default: THETARELAY_PORT or 8788)")
+    proxy.add_argument(
+        "--preset", choices=["anthropic"], help="Defaults for a setup (THETARELAY_PRESET)"
+    )
     proxy.add_argument("--debug", action="store_true", help="Print every routing decision")
     proxy.add_argument(
         "--no-headroom-middleware", action="store_true", help="Do not load Headroom compression"
@@ -67,7 +71,12 @@ def main(argv: list[str] | None = None) -> None:
         print(json.dumps(r, indent=2) if args.json else report.format_text(r))
         return
 
-    cfg = resolve_judge(RouterConfig.from_env())
+    if getattr(args, "preset", None):
+        os.environ["THETARELAY_PRESET"] = args.preset
+    try:
+        cfg = resolve_judge(RouterConfig.from_env())
+    except ConfigError as e:
+        sys.exit(f"thetarelay: {e}")
 
     if args.command == "judge":
         state = {"goal": args.goal, "recent_steps": "", "last_message": args.last_message}
@@ -110,7 +119,8 @@ def main(argv: list[str] | None = None) -> None:
     )
     print(
         f"thetarelay listening on http://{cfg.host}:{cfg.port}\n"
-        f"  judge:    {judge_line}\n"
+        + (f"  preset:   {cfg.preset}\n" if cfg.preset else "")
+        + f"  judge:    {judge_line}\n"
         f"  lite:     {cfg.lite_model} at {cfg.lite_base_url}\n"
         f"  frontier: {cfg.frontier_model} at {cfg.frontier_base_url}\n"
         f"  route mode: {cfg.route_mode}{note}\n"
