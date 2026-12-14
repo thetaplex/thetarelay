@@ -37,6 +37,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- `thetarelay report` can now price the all-frontier cost when every request went to the lite tier: the turn log records `frontier_model`.
 - Reading a file that mentions errors no longer counts as a failed step, so the conversation can stay on the lite model.
 - Lite requests now get the top-level `cache_control` marker too, so a hosted Anthropic lite model such as Haiku 5.5 caches the conversation. The marker is added for every model and both tiers whenever the client set none.
 - Evaluation harnesses run the proxy with the Headroom middleware, as the proxy does by default.

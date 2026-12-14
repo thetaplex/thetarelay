@@ -560,6 +560,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             "messages": len(body.get("messages") or []),
             "stream": bool(body.get("stream")),
             "client_model": body.get("model"),
+            "frontier_model": cfg.frontier_model,
             "tier": decision.tier,
             "model": out_body["model"],
             "reason": decision.reason,

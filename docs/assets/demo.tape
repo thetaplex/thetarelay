@@ -1,34 +1,44 @@
 # Demo recording for the README.
 #
-# Record:  vhs docs/assets/demo.tape   (needs https://github.com/charmbracelet/vhs)
-# Output:  docs/assets/demo.gif
+# Record (from the repository root, after `just setup`):
+#   vhs docs/assets/demo.tape
+# Needs https://github.com/charmbracelet/vhs, the `claude` CLI and OPENROUTER_API_KEY.
+# Output: docs/assets/demo.gif
 #
-# This makes real Anthropic API calls and costs money. It needs ANTHROPIC_API_KEY in the
-# environment and the `claude` CLI on your PATH.
+# This makes real OpenRouter calls (Claude Opus 5.5 and Haiku 5.5) and costs a few cents.
 
 Output docs/assets/demo.gif
 Set Shell "bash"
-Set FontSize 16
+Set FontSize 15
 Set Width 1400
-Set Height 800
+Set Height 760
+Set TypingSpeed 35ms
 
 Hide
-Type "export THETARELAY_TURN_LOG=/tmp/demo-turns.jsonl && rm -f $THETARELAY_TURN_LOG" Enter
-Type "rm -rf /tmp/demo-repo && mkdir /tmp/demo-repo && cd /tmp/demo-repo && git init -q" Enter
-Type "printf 'def add(a, b):\n    return a - b\n' > calc.py" Enter
+Type `export PATH="$PWD/.venv/bin:$PATH" PS1='> '` Enter
+Type `export THETARELAY_LITE_API_KEY="$OPENROUTER_API_KEY" THETARELAY_TURN_LOG=/tmp/demo-turns.jsonl` Enter
+Type `export CLAUDE_CONFIG_DIR="$(mktemp -d)" ANTHROPIC_AUTH_TOKEN=unused` Enter
+Type `rm -rf /tmp/demo-repo /tmp/demo-turns.jsonl && mkdir /tmp/demo-repo && cd /tmp/demo-repo && git init -q` Enter
+Type `printf 'def add(a, b):\n    return a - b\n' > calc.py` Enter
 Type "clear" Enter
 Show
 
-Type "# Start the proxy with debug output" Enter
-Type "thetarelay proxy --preset anthropic --debug 2> proxy.log &" Enter
+Type "# 1. Start ThetaRelay: Opus 5.5 for hard steps, Haiku 5.5 for easy ones" Enter
+Type "thetarelay proxy --debug 2> proxy.log &" Enter
+Sleep 4s
+
+Type "# 2. Run Claude Code through it" Enter
+Type `ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude -p "Fix calc.py and check it with python" --allowedTools Edit,Bash` Enter
+Wait@300s
+
+Type "# 3. Which model took each step" Enter
+Type "grep -o 'msg .*' proxy.log" Enter
 Sleep 3s
-Type "tail -f proxy.log &" Enter
-Sleep 1s
 
-Type "# Run Claude Code through the proxy" Enter
-Type `ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude -p "Fix the bug in calc.py"` Enter
-Sleep 90s
+Type "# 4. What it cost" Enter
+Type "thetarelay report /tmp/demo-turns.jsonl | head -1" Enter
+Wait@60s
+Sleep 6s
 
-Type "# Show the savings headline" Enter
-Type "thetarelay report $THETARELAY_TURN_LOG | head -1" Enter
-Sleep 5s
+Hide
+Type "kill %1" Enter

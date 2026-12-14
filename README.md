@@ -6,7 +6,9 @@
 
 Cut your coding agent's model bill by about a third: easy steps go to Haiku, hard ones stay on Opus.
 
-<!-- demo: docs/assets/demo.gif (recorded with docs/assets/demo.tape) -->
+![Claude Code fixes a bug through ThetaRelay; each step goes to Haiku, and the report shows the cost against Opus only](docs/assets/demo.gif)
+
+A one-file bug fix, so every step went to Haiku. On real tasks the saving is smaller; see below.
 
 SWE-bench Verified, 20 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bedrock, Pi agent:
 

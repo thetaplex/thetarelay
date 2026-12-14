@@ -112,6 +112,8 @@ def build(
     shadow_usd = sum(c for x in shadows if isinstance(c := x.get("cost_usd"), int | float))
 
     models = Counter(r.get("model") for r in rows if r.get("tier") == "frontier")
+    if not models:  # all-lite log: fall back to the configured frontier model
+        models = Counter(r.get("frontier_model") for r in rows if r.get("frontier_model"))
     model = frontier_model or (models.most_common(1)[0][0] if models else None)
     price_error = None
     source = "given" if prices is not None else None
@@ -173,14 +175,18 @@ def _headline(
     """One shareable sentence; empty for an empty log."""
     if not n:
         return ""
+
+    def usd(x: float) -> str:  # cents hide short sessions; show 4 decimals below $1
+        return f"${x:.2f}" if x >= 1 else f"${x:.4f}"
+
     lite = tiers.get("lite", {}).get("requests", 0)
     name = lite_models[0][0] if lite_models and lite_models[0][0] else "the lite model"
     tail = f"{round(100 * lite / n)}% of requests on {name}, {n} request{'s' * (n != 1)}."
     if estimate is None or saving is None:
-        return f"ThetaRelay: ${actual:.2f} spent; all-frontier cost unknown (no prices), {tail}"
+        return f"ThetaRelay: {usd(actual)} spent; all-frontier cost unknown (no prices), {tail}"
     sign = "\u2212" if saving >= 0 else "+"
     return (
-        f"ThetaRelay: ${actual:.2f} instead of ${estimate:.2f} all-frontier "
+        f"ThetaRelay: {usd(actual)} instead of {usd(estimate)} all-frontier "
         f"({sign}{abs(saving) * 100:.0f}%), {tail}"
     )
 

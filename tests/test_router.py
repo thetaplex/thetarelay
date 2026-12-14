@@ -195,6 +195,7 @@ async def test_turn_log_and_stats_record_each_decision(tmp_path: Path) -> None:
     line = json.loads((tmp_path / "turns.jsonl").read_text().splitlines()[0])
     assert line["tier"] == "lite"
     assert line["reason"] == "judge"
+    assert line["frontier_model"]
     assert line["p_easy"] == 0.9
     assert line["judge_state"]["last_message"] == "[user] ls"
     assert line["cached_tokens"] == 8

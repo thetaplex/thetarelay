@@ -267,3 +267,15 @@ def test_headline_unknown_prices(tmp_path: Path) -> None:
     r = build(write(tmp_path, [line(cost=0.5)]), prices=None)
     assert "unknown" in r["headline"]
     assert "instead of" not in r["headline"]
+
+
+def test_all_lite_log_prices_with_logged_frontier_model(tmp_path: Path) -> None:
+    rows = [line(inp=1_000_000, out=10_000, cost=0.01, frontier_model=OPUS)]
+    r = build(write(tmp_path, rows))
+    assert r["estimate_usd"] == pytest.approx(5.25)
+    assert "unknown" not in r["headline"]
+
+
+def test_all_lite_log_without_frontier_model_stays_unknown(tmp_path: Path) -> None:
+    r = report.build(write(tmp_path, [line(cost=0.01)]), offline=True)
+    assert r["estimate_usd"] is None

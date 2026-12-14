@@ -37,6 +37,7 @@ contains prompt text, so keep it private. It never contains request headers or A
 | `messages` | Number of messages in the request |
 | `stream` | `true` if the request was streamed |
 | `client_model` | Model name that the agent sent |
+| `frontier_model` | The configured frontier model, also when the request went to the lite tier. `thetarelay report` uses it to price the all-frontier cost. |
 | `tier`, `model`, `reason` | The decision. Same values as the headers. |
 | `p_easy`, `threshold`, `judge_ms`, `judge_error` | The judge's answer, the threshold, the judge time and the judge error |
 | `judge_state` | The summary that the judge read |
