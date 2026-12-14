@@ -16,6 +16,8 @@ REASON = "OpenAI frontier models do not hand steps to the lite tier, so the tria
 def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("THETARELAY_ROUTE_MODE", raising=False)
     monkeypatch.delenv("THETARELAY_FRONTIER_MODEL", raising=False)
+    # A set judge URL skips judge discovery, so the result does not depend on a local Ollama.
+    monkeypatch.setenv("THETARELAY_JUDGE_URL", "http://judge.test/v1/systemone")
 
 
 @pytest.mark.parametrize(
