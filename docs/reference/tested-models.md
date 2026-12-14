@@ -24,8 +24,8 @@ thetarelay proxy
 | Low-cost models such as GPT-6.1 Terra | Little to save. Use the frontier model without ThetaRelay. |
 
 Small local lite models, for example `gemma4:e4b`, often stop the agent before the task is done.
-With `THETARELAY_ESCALATE_ON_STOP=true`, ThetaRelay asks the frontier model again instead, which
-adds time and does not save cost.
+With `THETARELAY_ESCALATE_ON_STOP=true`, ThetaRelay asks the frontier model to confirm each stop instead, which
+adds time and may not save cost.
 
 ## Measure your models
 

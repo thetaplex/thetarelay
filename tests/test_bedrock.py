@@ -14,7 +14,7 @@ import pytest
 
 from thetarelay import bedrock
 from thetarelay.config import RouterConfig
-from thetarelay.proxy import create_app
+from thetarelay.proxy import STOP_NOTE, create_app
 
 BEDROCK_URL = "https://bedrock-runtime.us-east-1.amazonaws.com"
 CLAUDE_BEDROCK = "us.anthropic.claude-opus-5-5-v1:0"
@@ -876,3 +876,50 @@ async def test_eventstream_exception_frame_triggers_lite_fallback_and_stream_cut
     row = json.loads((tmp_path / "exc2.jsonl").read_text().splitlines()[-1])
     assert row["status"] == 502
     assert row["stream_cut"] is True
+
+
+@pytest.mark.parametrize("easy", [True, False])
+async def test_stop_check_reaches_bedrock_frontier(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, easy: bool
+) -> None:
+    monkeypatch.setenv("AWS_BEARER_TOKEN_BEDROCK", "absk-test-token")
+    sent: list[dict[str, Any]] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if "judge.test" in str(req.url):
+            return httpx.Response(
+                200, json={"answers": {"route": {"probabilities": {"easy": 0.95, "hard": 0.05}}}}
+            )
+        text = "wrap-up"
+        if "bedrock-runtime" in str(req.url):
+            sent.append(json.loads(req.content))
+            text = "<EASY/>" if easy else "more work"
+        return httpx.Response(
+            200, json={"content": [{"type": "text", "text": text}], "usage": {"input_tokens": 5}}
+        )
+
+    cfg = RouterConfig(
+        lite_base_url="http://local.test",
+        lite_model="qwen3:8b",
+        frontier_base_url=BEDROCK_URL,
+        frontier_model=CLAUDE_BEDROCK,
+        judge_url="http://judge.test/v1/systemone",
+        route_mode="judge",
+        escalate_on_stop=True,
+        turn_log_path=str(tmp_path / "turns.jsonl"),
+        enable_headroom_middleware=False,
+    )
+    app = create_app(cfg)
+    app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://relay"
+    ) as client:
+        resp = await client.post(
+            "/v1/messages",
+            json={"model": "x", "max_tokens": 16, "messages": [{"role": "user", "content": "ls"}]},
+        )
+    assert resp.status_code == 200
+    assert len(sent) == 1
+    assert STOP_NOTE.format(model="qwen3:8b") in json.dumps(sent[0]["messages"])
+    assert resp.headers["x-thetarelay-tier"] == ("lite" if easy else "frontier")
+    assert ("wrap-up" if easy else "more work") in resp.text

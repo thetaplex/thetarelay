@@ -1,0 +1,122 @@
+[
+  {
+    "instance_id": "psf__requests-1921",
+    "repo": "psf/requests",
+    "base_commit": "3c88e520da24ae6f736929a750876e7654accc3d",
+    "difficulty": "<15 min fix"
+  },
+  {
+    "instance_id": "pytest-dev__pytest-6202",
+    "repo": "pytest-dev/pytest",
+    "base_commit": "3a668ea6ff24b0c8f00498c3144c63bac561d925",
+    "difficulty": "<15 min fix"
+  },
+  {
+    "instance_id": "django__django-16642",
+    "repo": "django/django",
+    "base_commit": "fbe850106b2e4b85f838219cb9e1df95fba6c164",
+    "difficulty": "<15 min fix"
+  },
+  {
+    "instance_id": "sympy__sympy-15345",
+    "repo": "sympy/sympy",
+    "base_commit": "9ef28fba5b4d6d0168237c9c005a550e6dc27d81",
+    "difficulty": "<15 min fix"
+  },
+  {
+    "instance_id": "scikit-learn__scikit-learn-13496",
+    "repo": "scikit-learn/scikit-learn",
+    "base_commit": "3aefc834dce72e850bff48689bea3c7dff5f3fad",
+    "difficulty": "<15 min fix"
+  },
+  {
+    "instance_id": "sphinx-doc__sphinx-7910",
+    "repo": "sphinx-doc/sphinx",
+    "base_commit": "27ac10de04697e2372d31db5548e56a7c6d9265d",
+    "difficulty": "<15 min fix"
+  },
+  {
+    "instance_id": "astropy__astropy-8707",
+    "repo": "astropy/astropy",
+    "base_commit": "a85a0747c54bac75e9c3b2fe436b105ea029d6cf",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "pydata__xarray-6744",
+    "repo": "pydata/xarray",
+    "base_commit": "7cc6cc991e586a6158bb656b8001234ccda25407",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "pylint-dev__pylint-4604",
+    "repo": "pylint-dev/pylint",
+    "base_commit": "1e55ae64624d28c5fe8b63ad7979880ee2e6ef3f",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "matplotlib__matplotlib-14623",
+    "repo": "matplotlib/matplotlib",
+    "base_commit": "d65c9ca20ddf81ef91199e6d819f9d3506ef477c",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "mwaskom__seaborn-3069",
+    "repo": "mwaskom/seaborn",
+    "base_commit": "54cab15bdacfaa05a88fbc5502a5b322d99f148e",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "pytest-dev__pytest-10051",
+    "repo": "pytest-dev/pytest",
+    "base_commit": "aa55975c7d3f6c9f6d7f68accc41bb7cadf0eb9a",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "psf__requests-2931",
+    "repo": "psf/requests",
+    "base_commit": "5f7a3a74aab1625c2bb65f643197ee885e3da576",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "django__django-14155",
+    "repo": "django/django",
+    "base_commit": "2f13c476abe4ba787b6cb71131818341911f43cc",
+    "difficulty": "15 min - 1 hour"
+  },
+  {
+    "instance_id": "sympy__sympy-18199",
+    "repo": "sympy/sympy",
+    "base_commit": "ba80d1e493f21431b4bf729b3e0452cd47eb9566",
+    "difficulty": "1-4 hours"
+  },
+  {
+    "instance_id": "scikit-learn__scikit-learn-25102",
+    "repo": "scikit-learn/scikit-learn",
+    "base_commit": "f9a1cf072da9d7375d6c2163f68a6038b13b310f",
+    "difficulty": "1-4 hours"
+  },
+  {
+    "instance_id": "sphinx-doc__sphinx-8548",
+    "repo": "sphinx-doc/sphinx",
+    "base_commit": "dd1615c59dc6fff633e27dbb3861f2d27e1fb976",
+    "difficulty": "1-4 hours"
+  },
+  {
+    "instance_id": "astropy__astropy-13398",
+    "repo": "astropy/astropy",
+    "base_commit": "6500928dc0e57be8f06d1162eacc3ba5e2eff692",
+    "difficulty": "1-4 hours"
+  },
+  {
+    "instance_id": "pydata__xarray-3993",
+    "repo": "pydata/xarray",
+    "base_commit": "8cc34cb412ba89ebca12fc84f76a9e452628f1bc",
+    "difficulty": "1-4 hours"
+  },
+  {
+    "instance_id": "pylint-dev__pylint-4551",
+    "repo": "pylint-dev/pylint",
+    "base_commit": "99589b08de8c5a2c6cc61e13a37420a868c80599",
+    "difficulty": "1-4 hours"
+  }
+]

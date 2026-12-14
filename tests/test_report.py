@@ -76,6 +76,11 @@ def test_triage_cost_added_to_actual(tmp_path: Path) -> None:
     assert r["actual_usd"] == pytest.approx(1.5)
 
 
+def test_stop_check_cost_added_to_actual(tmp_path: Path) -> None:
+    r = build(write(tmp_path, [line("lite", cost=1.0, stop_check_cost_usd=0.25)]))
+    assert r["actual_usd"] == pytest.approx(1.25)
+
+
 def test_cache_prices_and_write_tokens(tmp_path: Path) -> None:
     rows = [line(inp=1_000_000, cached=400_000, out=0, cache_write_tokens=100_000)]
     prices = {"input": 5.0, "output": 25.0, "cache_read": 0.5, "cache_write": 6.25}

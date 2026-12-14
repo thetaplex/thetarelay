@@ -15,7 +15,7 @@ import httpx
 import pytest
 
 from thetarelay.config import RouterConfig
-from thetarelay.proxy import StreamUsage, _guard, create_app
+from thetarelay.proxy import STOP_NOTE, StreamUsage, _guard, create_app
 from thetarelay.router import (
     events,
     requests_since_failure,
@@ -2120,3 +2120,90 @@ async def test_judge_skipped_in_frontier_mode_without_a_turn_log(
     await _post(app, EASY)
     await _drain(app)
     assert not any("judge.test" in c[0] for c in calls)  # nobody would see its answer
+
+
+# Confirm-on-stop: a lite reply without a tool call is checked by the frontier model.
+
+
+def _text_reply(provider: str, stream: bool, text: str = "all done", cost: float = 0.012) -> bytes:
+    """A lite or frontier reply that is plain text, in the provider's format, with a cost."""
+    usage = {"cost": cost, "cache_read_input_tokens": 7, "cache_creation_input_tokens": 3}
+    if provider == "anthropic" and not stream:
+        return json.dumps({"content": [{"type": "text", "text": text}], "usage": usage}).encode()
+    if provider == "anthropic":
+        return _sse(
+            {"type": "content_block_delta", "delta": {"type": "text_delta", "text": text}},
+            {"type": "message_delta", "usage": usage},
+        )
+    if not stream:
+        msg = {"choices": [{"message": {"content": text}}], "usage": {"cost": cost}}
+        return json.dumps(msg).encode()
+    return _sse(
+        {"choices": [{"delta": {"content": text}}]}, {"choices": [], "usage": {"cost": cost}}
+    )
+
+
+def _stop_app(tmp_path: Path, lite: bytes, frontier: bytes) -> tuple[Any, list[Any]]:
+    app, calls = _app(tmp_path, 0.9, frontier_model="openai/gpt-6.1-terra", escalate_on_stop=True)
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        url = str(request.url)
+        calls.append((url, json.loads(request.content), dict(request.headers)))
+        if "judge.test" in url:
+            return httpx.Response(
+                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
+            )
+        content = lite if "local.test" in url else frontier
+        return httpx.Response(200, content=content, headers={"content-type": "text/event-stream"})
+
+    app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    return app, calls
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+@pytest.mark.parametrize("stream", [False, True])
+async def test_stop_check_done_sends_the_lite_reply(
+    tmp_path: Path, provider: str, stream: bool
+) -> None:
+    lite = _text_reply(provider, stream, "all done", 0.012)
+    easy = _text_reply(provider, stream, "<EASY/>", 0.002)
+    app, calls = _stop_app(tmp_path, lite, easy)
+    resp = await _post_as(provider, app, _guard_request(provider, stream))
+    assert resp.content == lite
+    assert resp.headers["x-thetarelay-tier"] == "lite"
+    assert resp.headers["x-thetarelay-reason"] == "judge"
+    assert sum("frontier.test" in c[0] for c in calls) == 1
+    line = _last_line(tmp_path)
+    assert (line["tier"], line["reason"], line["stop_verdict"]) == ("lite", "judge", "done")
+    assert line["stop_check_cost_usd"] == 0.002
+    assert "stop_check_cached_tokens" in line
+    assert "discarded_lite_cost_usd" not in line
+    assert "lite_output_chars" not in line
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+@pytest.mark.parametrize("stream", [False, True])
+async def test_stop_check_continued_sends_the_frontier_reply(
+    tmp_path: Path, provider: str, stream: bool
+) -> None:
+    lite = _text_reply(provider, stream, "all done", 0.012)
+    step = _lite_reply(provider, stream, EDIT)
+    app, calls = _stop_app(tmp_path, lite, step)
+    body = _guard_request(provider, stream)
+    resp = await _post_as(provider, app, body)
+    assert resp.content == step
+    assert resp.headers["x-thetarelay-tier"] == "frontier"
+    assert resp.headers["x-thetarelay-reason"] == "judge; lite_stopped"
+    assert sum("frontier.test" in c[0] for c in calls) == 1  # the check's reply is the answer
+    line = _last_line(tmp_path)
+    assert (line["tier"], line["stop_verdict"]) == ("frontier", "continued")
+    assert line["discarded_lite_cost_usd"] == 0.012
+    assert line["lite_output_chars"] == len(lite)
+    assert "stop_check_cost_usd" not in line
+    sent = next(c[1] for c in calls if "frontier.test" in c[0])
+    assert STOP_NOTE.format(model=RouterConfig().lite_model) in json.dumps(sent["messages"])
+    assert sent["tools"] == body["tools"]
+    assert "cache_control" not in sent  # the marker sits on the last real message instead
+    assert sent["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"}

@@ -70,9 +70,10 @@ def _line_estimate(row: dict[str, Any], p: dict[str, float]) -> float:
 
 
 def _cost(row: dict[str, Any], discarded: bool = True) -> float | None:
-    """What a line cost: its reply, a handed-back triage call and, unless `discarded` is
-    False, a lite reply the proxy discarded (frontier-only routing never makes that call)."""
-    parts = [row.get("cost_usd"), row.get("triage_cost_usd")]
+    """What a line cost: its reply, a handed-back triage call, a stop check and, unless
+    `discarded` is False, a lite reply the proxy discarded (frontier-only routing never makes
+    that call)."""
+    parts = [row.get("cost_usd"), row.get("triage_cost_usd"), row.get("stop_check_cost_usd")]
     if discarded:
         parts.append(row.get("discarded_lite_cost_usd"))
     nums = [x for x in parts if isinstance(x, int | float)]

@@ -36,9 +36,10 @@ the tier.
    server does not answer or returns a 5xx status, ThetaRelay sends the same request to the
    frontier tier.
 6. **Stopping.** By default, a lite response without a tool call goes to the agent and ends its
-   turn. If `THETARELAY_ESCALATE_ON_STOP` is `true`, ThetaRelay discards such a response and
-   sends the request to the frontier tier, so that the frontier model decides when the work is
-   done. Use it with a lite model that often stops before the task is done.
+   turn. If `THETARELAY_ESCALATE_ON_STOP` is `true`, ThetaRelay asks the frontier
+   model (request with a router note at the end) whether the work is done. If it answers
+   `<EASY/>`, the lite response goes to the agent; otherwise the frontier model does the step
+   and its response replaces the lite one. Use it with a lite model that often stops before the task is done.
 7. **Lite guard.** If `THETARELAY_LITE_GUARD` is `irreversible` or `writes` (default `off`),
    ThetaRelay checks each lite reply before the agent sees it. It discards the reply and sends
    the request to the frontier tier if a tool call is malformed (unreadable, not an offered

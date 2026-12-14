@@ -253,6 +253,8 @@ def turn_costs(rows: list[dict[str, Any]]) -> dict[str, Any]:
         }
     # Triage mode: the frontier call that answered <EASY/> before a lite request.
     rec["triage_cost_usd"] = round(sum(r.get("triage_cost_usd") or 0 for r in rows), 4)
+    # `lite_stopped` checks: the frontier call that answered <EASY/> and let the lite reply out.
+    rec["stop_check_cost_usd"] = round(sum(r.get("stop_check_cost_usd") or 0 for r in rows), 4)
     # Lite replies discarded by the lite guard or `lite_stopped` were paid for too.
     rec["discarded_lite_cost_usd"] = round(
         sum(r.get("discarded_lite_cost_usd") or 0 for r in rows), 4
@@ -261,6 +263,7 @@ def turn_costs(rows: list[dict[str, Any]]) -> dict[str, Any]:
         rec["frontier"]["cost_usd"]
         + rec["lite"]["cost_usd"]
         + rec["triage_cost_usd"]
+        + rec["stop_check_cost_usd"]
         + rec["discarded_lite_cost_usd"],
         4,
     )

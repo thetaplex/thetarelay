@@ -44,11 +44,20 @@ TRIAGE_NOTE = (
     "step instead of you. If it can do the next step correctly, reply with exactly <EASY/> and "
     "nothing else. Otherwise ignore this note and continue as you normally would."
 )
+STOP_NOTE = (
+    "[Router note] A smaller, cheaper model ({model}) took the next step and replied without "
+    "a tool call, which ends your turn and hands control back to the user. If the task is "
+    "complete and only that final reply was left, reply with exactly <EASY/> and nothing "
+    "else, and its reply is sent instead. Otherwise ignore this note and continue as you "
+    "normally would."
+)
 _EASY = "<EASY/>"
 
 
-def _with_triage_note(cfg: RouterConfig, body: dict[str, Any], provider: str) -> list[Any]:
-    """The messages plus the triage note at the end.
+def _with_triage_note(
+    cfg: RouterConfig, body: dict[str, Any], provider: str, note: str
+) -> list[Any]:
+    """The messages plus the router note (triage or stop check) at the end.
 
     The note changes on every request, so the cache entry must end before it: a top-level
     marker would land on the note and the next request could not reuse it. Without client
@@ -56,7 +65,7 @@ def _with_triage_note(cfg: RouterConfig, body: dict[str, Any], provider: str) ->
     models need it too: without it, GPT-6.1 Terra reused only the system prompt.
     """
     msgs = list(body.get("messages") or [])
-    note = TRIAGE_NOTE.format(model=cfg.lite_model)
+    note = note.format(model=cfg.lite_model)
     if not msgs:
         return [{"role": "user", "content": note}]
     last = msgs[-1]
@@ -94,7 +103,7 @@ def _outbound(
     headers: dict[str, str],
     tier: str,
     provider: str,
-    triage: bool = False,
+    note: str | None = None,
 ) -> tuple[str, dict[str, Any], dict[str, str]]:
     """Build the upstream URL, body and headers for the chosen tier.
 
@@ -126,8 +135,8 @@ def _outbound(
         return cfg.lite_base_url + _PATHS[provider], out, hdrs
     out["model"] = cfg.frontier_model
     bedrock = is_bedrock_url(cfg.frontier_base_url)
-    if triage:
-        out["messages"] = _with_triage_note(cfg, body, provider)
+    if note:
+        out["messages"] = _with_triage_note(cfg, body, provider, note)
     elif not bedrock:
         _mark_cache(body, out)
     if bedrock:
@@ -670,7 +679,9 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
 
         triaged: httpx.Response | None = None
         if decision.triage:
-            url, out_body, hdrs = _outbound(cfg, body, in_headers, "frontier", provider, True)
+            url, out_body, hdrs = _outbound(
+                cfg, body, in_headers, "frontier", provider, TRIAGE_NOTE
+            )
             try:
                 easy, triaged, triage_usage = await _triage(
                     await send("frontier", url, out_body, hdrs, triage=True),
@@ -697,6 +708,8 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
         # Forced-lite mode (evaluation baseline) must not fall back to the frontier.
         can_fall_back = decision.tier == "lite" and cfg.route_mode != "lite"
         escalation = ""
+        lite_raw: bytes | None = None  # a lite reply held back while the frontier decides
+        lite_headers = httpx.Headers()
         try:
             upstream = triaged or await send(decision.tier, url, out_body, hdrs)
             if can_fall_back and upstream.status_code >= 500:
@@ -718,8 +731,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
                 elif cfg.escalate_on_stop and not signals_tool_call(raw):
                     escalation = "lite_stopped"
                 if escalation:
-                    record["lite_output_chars"] = len(raw)
-                    record["discarded_lite_cost_usd"] = _reply_usage(provider, raw)["cost_usd"]
+                    lite_raw, lite_headers = raw, upstream.headers
                 else:
                     upstream = httpx.Response(
                         200, headers=upstream.headers, stream=httpx.ByteStream(raw)
@@ -728,9 +740,35 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             if not can_fall_back:
                 return _bad_gateway(exc)
             escalation = "lite_failed"
+        confirmed: httpx.Response | None = None
+        if escalation == "lite_stopped" and lite_raw is not None:
+            # The reply would end the agent's turn. The frontier model decides: <EASY/> means
+            # it is just the final wrap-up and the lite reply goes out; otherwise it continues.
+            url, out_body, hdrs = _outbound(cfg, body, in_headers, "frontier", provider, STOP_NOTE)
+            try:
+                done, confirmed, stop_usage = await _triage(
+                    await send("frontier", url, out_body, hdrs, triage=True),
+                    provider,
+                    record["stream"],
+                )
+            except httpx.TransportError as exc:
+                return _bad_gateway(exc)
+            if confirmed.status_code == 200:
+                record["stop_verdict"] = "done" if done else "continued"
+            if done:
+                escalation, confirmed = "", None
+                record["stop_check_cost_usd"] = stop_usage.get("cost_usd")
+                record["stop_check_cached_tokens"] = stop_usage.get("cached_tokens")
+                record["stop_check_cache_write_tokens"] = stop_usage.get("cache_write_tokens")
+                upstream = httpx.Response(
+                    200, headers=lite_headers, stream=httpx.ByteStream(lite_raw)
+                )
         if escalation:
             # The lite server is down, its reply would end the agent's turn, or the guard
             # discarded it. The frontier request is built from the client's body.
+            if lite_raw is not None:
+                record["lite_output_chars"] = len(lite_raw)
+                record["discarded_lite_cost_usd"] = _reply_usage(provider, lite_raw)["cost_usd"]
             decision.tier = "frontier"
             record["reason"] = decision.reason = f"{decision.reason}; {escalation}"
             url, out_body, hdrs = _outbound(cfg, body, in_headers, "frontier", provider)
@@ -743,7 +781,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
                 }
             )
             try:
-                upstream = await send("frontier", url, out_body, hdrs)
+                upstream = confirmed or await send("frontier", url, out_body, hdrs)
             except httpx.TransportError as exc:
                 return _bad_gateway(exc)
 
