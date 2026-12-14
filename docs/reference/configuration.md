@@ -25,7 +25,7 @@ The lite tier takes the easy requests. It can be a local server (Ollama) or a ho
 | `THETARELAY_LITE_DISABLE_THINKING` | `true` | Sends `thinking: {"type": "disabled"}` (Anthropic) or `reasoning_effort: "none"` (OpenAI) to the lite tier. |
 | `THETARELAY_LITE_MAX_REQUEST_CHARS` | `400000` | Requests larger than this number of characters go to the frontier tier. The default keeps Haiku 5.5 under about 100k prompt tokens, above which its price is higher. For a local lite model, use about 4 times its context length in tokens. |
 | `THETARELAY_LITE_TIMEOUT` | `30.0` | If the lite tier sends nothing for this number of seconds, the request goes to the frontier tier. |
-| `THETARELAY_ESCALATE_ON_STOP` | `false` | `true`: if a lite response has no tool call (so it would end the agent's turn), discard it and send the request to the frontier tier. |
+| `THETARELAY_ESCALATE_ON_STOP` | `false` | `true`: if a lite response has no tool call (so it would end the agent's turn), the frontier model checks it first. The frontier request has a short note at the end. If the frontier model answers `<EASY/>` (the task is complete and this was only the final reply), the lite reply goes to the agent and you pay for a few output tokens. Otherwise the frontier model does the next step and its reply goes to the agent; the lite reply is discarded. |
 
 ## Frontier tier
 

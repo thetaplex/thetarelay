@@ -46,7 +46,10 @@ flowchart TD
 
     lite_err -->|"Yes (suffix: lite_failed)"| frontier
     lite_guard -->|"Yes (suffix: lite_malformed, lite_irreversible, or lite_wrote at writes)"| frontier
-    lite_stop -->|"Yes (suffix: lite_stopped)"| frontier
+    lite_stop -->|"Yes"| stop_check["Frontier server with router note after last message (stop check)"]
+    stop_check --> stop_easy{"Reply is only #lt;EASY/#gt;?"}
+    stop_easy -->|"Yes (send the lite reply, no suffix)"| reply
+    stop_easy -->|"No (frontier does the step, suffix: lite_stopped)"| reply
     lite_stop -->|"No"| reply
 
     frontier --> reply
@@ -72,7 +75,7 @@ Setting names in the diagram drop the `THETARELAY_` prefix.
 | `THETARELAY_EASY_THRESHOLD` | `0.7` | Sends a request to the lite stage when the judge returns `p_easy` above this value. |
 | `THETARELAY_RANDOM_LITE_SHARE` | `0.5` | Sets the probability of sending a request to the lite stage in `random` mode. |
 | `THETARELAY_LITE_GUARD` | `off` | Checks lite replies before the stop check: `irreversible` drops malformed or irreversible tool calls, and `writes` also drops file-editing steps. |
-| `THETARELAY_ESCALATE_ON_STOP` | `false` | When `true`, drops a lite reply with no tool call and sends the request to the frontier tier. |
+| `THETARELAY_ESCALATE_ON_STOP` | `false` | When `true`, the frontier tier checks a lite reply with no tool call: `<EASY/>` sends the lite reply, anything else replaces it. |
 
 For all settings and full details, see [Configuration](configuration.md).
 

@@ -238,7 +238,8 @@ def _run_costs(att: list[dict[str, Any]], rows: list[dict[str, Any]]) -> dict[in
 
     The cost comes from the attempts' own `cost_usd` when they all carry one (app eval
     builds), otherwise from the turn logs, including frontier triage calls that handed the
-    step back (`triage_cost_usd`) and discarded lite replies (`discarded_lite_cost_usd`).
+    step back (`triage_cost_usd`), stop checks (`stop_check_cost_usd`) and discarded lite
+    replies (`discarded_lite_cost_usd`).
     """
     tasks: dict[int, int] = defaultdict(int)
     for r in att:
@@ -247,7 +248,13 @@ def _run_costs(att: list[dict[str, Any]], rows: list[dict[str, Any]]) -> dict[in
     cost: dict[int, float] = defaultdict(float)
     for t in att if own else rows:
         cost[t["run"]] += sum(
-            t.get(k) or 0 for k in ("cost_usd", "triage_cost_usd", "discarded_lite_cost_usd")
+            t.get(k) or 0
+            for k in (
+                "cost_usd",
+                "triage_cost_usd",
+                "stop_check_cost_usd",
+                "discarded_lite_cost_usd",
+            )
         )
     return {run: cost[run] / n for run, n in tasks.items() if run in cost}
 
