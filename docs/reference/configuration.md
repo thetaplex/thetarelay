@@ -15,13 +15,13 @@ ThetaRelay reads its configuration from environment variables when it starts.
 ## Lite tier
 
 The lite tier takes the easy requests. It can be a local server (Ollama) or a hosted one
-(OpenRouter).
+(OpenRouter or Amazon Bedrock).
 
 | Variable | Default | Description |
 |---|---|---|
-| `THETARELAY_LITE_BASE_URL` | `https://openrouter.ai/api` | Base URL without `/v1`. The server must have the Anthropic Messages and OpenAI Chat Completions APIs. Examples: Ollama, `https://openrouter.ai/api`. |
+| `THETARELAY_LITE_BASE_URL` | `https://openrouter.ai/api` | Base URL without `/v1`. Examples: Ollama (`http://127.0.0.1:11434`), `https://openrouter.ai/api`, or `https://bedrock-runtime.<region>.amazonaws.com`. |
 | `THETARELAY_LITE_MODEL` | `anthropic/claude-haiku-5.5` | Model for easy requests. |
-| `THETARELAY_LITE_API_KEY` | Empty | Key sent as `Authorization: Bearer` to the lite tier. Empty: ThetaRelay sends no key. It never sends the key of the agent to the lite tier. |
+| `THETARELAY_LITE_API_KEY` | Empty | Key sent as `Authorization: Bearer` to the lite tier. Empty: ThetaRelay sends no key (or uses AWS credentials for a Bedrock tier). It never sends the key of the agent to the lite tier. |
 | `THETARELAY_LITE_DISABLE_THINKING` | `true` | Sends `thinking: {"type": "disabled"}` (Anthropic) or `reasoning_effort: "none"` (OpenAI) to the lite tier. |
 | `THETARELAY_LITE_MAX_REQUEST_CHARS` | `400000` | Requests larger than this number of characters go to the frontier tier. The default keeps Haiku 5.5 under about 100k prompt tokens, above which its price is higher. For a local lite model, use about 4 times its context length in tokens. |
 | `THETARELAY_LITE_TIMEOUT` | `30.0` | If the lite tier sends nothing for this number of seconds, the request goes to the frontier tier. |
@@ -31,9 +31,9 @@ The lite tier takes the easy requests. It can be a local server (Ollama) or a ho
 
 | Variable | Default | Description |
 |---|---|---|
-| `THETARELAY_FRONTIER_BASE_URL` | `https://openrouter.ai/api` | Base URL without `/v1`. The server must have both APIs. |
+| `THETARELAY_FRONTIER_BASE_URL` | `https://openrouter.ai/api` | Base URL without `/v1`. Examples: `https://openrouter.ai/api` or `https://bedrock-runtime.<region>.amazonaws.com`. |
 | `THETARELAY_FRONTIER_MODEL` | `anthropic/claude-opus-5.5` | Model for hard requests. |
-| `THETARELAY_FRONTIER_API_KEY` | Empty | Key sent as `Authorization: Bearer`. If empty, ThetaRelay uses `OPENROUTER_API_KEY`. If both are empty, it sends the key of the agent. |
+| `THETARELAY_FRONTIER_API_KEY` | Empty | Key sent as `Authorization: Bearer`. For non-Bedrock URLs, ThetaRelay falls back to `OPENROUTER_API_KEY` and then the key of the agent. For Amazon Bedrock URLs, ThetaRelay uses `AWS_BEARER_TOKEN_BEDROCK` or AWS SigV4 credentials (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or your AWS profile with `thetarelay[bedrock]`). |
 
 ## Judge
 
@@ -45,7 +45,7 @@ The lite tier takes the easy requests. It can be a local server (Ollama) or a ho
 | `THETARELAY_JUDGE_TIMEOUT` | `10.0` | Time limit of one judge request, in seconds. If it expires, the request goes to the frontier tier. |
 | `THETARELAY_EASY_THRESHOLD` | `0.7` | A request goes to the lite tier only if the judge gives P(easy) above this value. Must be between 0 and 1. For `tev1:0.8b`, use approximately `0.5`. |
 | `THETARELAY_STAY_REQUESTS` | `0` | After a failed tool result, this number of agent requests go to the frontier tier without the judge. |
-| `THETARELAY_ROUTE_MODE` | `judge` for `openai/` frontier models, `hybrid` otherwise | `hybrid`: the judge first; a request it does not send to the lite tier goes to the frontier tier with the note (see `triage`). `judge`: the judge decides alone. `triage`: no judge; the frontier model gets each request with a short note at the end and either does the step or answers `<EASY/>`, and then the request goes to the lite tier. Oversized requests and requests after a failure go to the frontier tier without the note. `random`, `lite`, `frontier`: evaluation baselines. |
+| `THETARELAY_ROUTE_MODE` | `judge` for OpenAI frontier models, `hybrid` otherwise | `hybrid`: the judge first; a request it does not send to the lite tier goes to the frontier tier with the note (see `triage`). `judge`: the judge decides alone. `triage`: no judge; the frontier model gets each request with a short note at the end and either does the step or answers `<EASY/>`, and then the request goes to the lite tier. Oversized requests and requests after a failure go to the frontier tier without the note. `random`, `lite`, `frontier`: evaluation baselines. |
 | `THETARELAY_LITE_GUARD` | `off` | `irreversible`: a lite reply with an irreversible step or a malformed tool call is discarded and the frontier tier is asked instead. `writes`: also discards file-editing steps. `off`: lite replies are not checked. While the guard is on, calls to tools that have no function name (such as OpenAI `custom` tools) count as malformed. |
 | `THETARELAY_SHADOW_SHARE` | `0.0` | Share (0 to 1) of frontier-tier requests that are also sent to the lite tier in the background and logged (`shadow` in the [turn log](http-api.md#turn-log)). Needs `THETARELAY_TURN_LOG`. Each shadow is one more lite request, which costs money on a hosted lite tier. Requests over `THETARELAY_LITE_MAX_REQUEST_CHARS` get no shadow. While it is active, the judge is asked in every route mode, which adds judge latency (up to `THETARELAY_JUDGE_TIMEOUT`) to each request; routing does not change. |
 

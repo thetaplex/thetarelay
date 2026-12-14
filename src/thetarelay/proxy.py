@@ -22,6 +22,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import StreamingResponse
 
 from . import __version__
+from .bedrock import is_bedrock_url, send_bedrock
 from .config import RouterConfig
 from .router import Decision, conversation_key, decide, events, request_chars
 from .steps import SEVERITY, Group, classify, signals_tool_call, tool_calls
@@ -105,23 +106,37 @@ def _outbound(
     hdrs = {k: v for k, v in headers.items() if k.lower() not in _DROP_REQUEST_HEADERS}
     if tier == "lite":
         out["model"] = cfg.lite_model
-        if cfg.lite_disable_thinking:
-            if provider == "anthropic":
-                out["thinking"] = {"type": "disabled"}
-            else:
-                out["reasoning_effort"] = "none"
+        bedrock = is_bedrock_url(cfg.lite_base_url)
         # The client's credentials never go to the lite tier; it gets its own key, if any.
-        hdrs = {k: v for k, v in hdrs.items() if k.lower() not in _CREDENTIAL_HEADERS}
-        if cfg.lite_api_key:
-            hdrs["authorization"] = f"Bearer {cfg.lite_api_key}"
-        _mark_cache(body, out)
+        hdrs = {
+            k: v
+            for k, v in hdrs.items()
+            if k.lower() not in _CREDENTIAL_HEADERS
+            and not (bedrock and k.lower().startswith("anthropic-"))
+        }
+        if not bedrock:
+            if cfg.lite_disable_thinking:
+                if provider == "anthropic":
+                    out["thinking"] = {"type": "disabled"}
+                else:
+                    out["reasoning_effort"] = "none"
+            if cfg.lite_api_key:
+                hdrs["authorization"] = f"Bearer {cfg.lite_api_key}"
+            _mark_cache(body, out)
         return cfg.lite_base_url + _PATHS[provider], out, hdrs
     out["model"] = cfg.frontier_model
+    bedrock = is_bedrock_url(cfg.frontier_base_url)
     if triage:
         out["messages"] = _with_triage_note(cfg, body, provider)
-    else:
+    elif not bedrock:
         _mark_cache(body, out)
-    if cfg.frontier_api_key:
+    if bedrock:
+        hdrs = {
+            k: v
+            for k, v in hdrs.items()
+            if k.lower() not in _CREDENTIAL_HEADERS and not k.lower().startswith("anthropic-")
+        }
+    elif cfg.frontier_api_key:
         hdrs = {k: v for k, v in hdrs.items() if k.lower() not in _CREDENTIAL_HEADERS}
         hdrs["authorization"] = f"Bearer {cfg.frontier_api_key}"
     return cfg.frontier_base_url + _PATHS[provider], out, hdrs
@@ -469,8 +484,12 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             "Binding to %s with a configured API key exposes upstream credentials to the network.",
             cfg.host,
         )
-    if not cfg.lite_api_key and not cfg.lite_base_url.startswith(
-        ("http://127.0.0.1", "http://localhost", "http://[::1]")
+    if (
+        not cfg.lite_api_key
+        and not is_bedrock_url(cfg.lite_base_url)
+        and not cfg.lite_base_url.startswith(
+            ("http://127.0.0.1", "http://localhost", "http://[::1]")
+        )
     ):
         # The client's key never goes to the lite tier, so a hosted lite model needs its own.
         logger.warning(
@@ -542,15 +561,40 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
         query = f"?{request.url.query}" if request.url.query else ""
         started = time.perf_counter()
 
-        async def send(url: str, out_body: dict[str, Any], hdrs: dict[str, str]) -> httpx.Response:
-            lite = url.startswith(cfg.lite_base_url)
+        async def send(
+            tier: str,
+            url: str,
+            out_body: dict[str, Any],
+            hdrs: dict[str, str],
+            *,
+            triage: bool = False,
+        ) -> httpx.Response:
+            base_url = cfg.lite_base_url if tier == "lite" else cfg.frontier_base_url
+            timeout = (
+                httpx.Timeout(cfg.lite_timeout_seconds, connect=5.0) if tier == "lite" else None
+            )
+            if is_bedrock_url(base_url):
+                return await send_bedrock(
+                    client,
+                    base_url=base_url,
+                    model=cfg.lite_model if tier == "lite" else cfg.frontier_model,
+                    orig_body=body,
+                    out_body=out_body,
+                    in_headers=in_headers,
+                    provider=provider,
+                    stream=record["stream"],
+                    api_key=cfg.lite_api_key if tier == "lite" else cfg.frontier_api_key,
+                    disable_thinking=tier == "lite" and cfg.lite_disable_thinking,
+                    triage=triage,
+                    timeout=timeout,
+                )
             req = client.build_request(
                 "POST",
                 url + query,
                 content=json.dumps(out_body).encode(),
                 headers=hdrs,
                 # A silent lite model falls back quickly; the frontier keeps the client default.
-                timeout=httpx.Timeout(cfg.lite_timeout_seconds, connect=5.0) if lite else None,
+                timeout=timeout,
             )
             return await client.send(req, stream=record["stream"])
 
@@ -559,6 +603,24 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             # Same request as the lite tier gets; `post` buffers a streamed reply whole.
             url, out, hdrs = _outbound(cfg, body, in_headers, "lite", provider)
             async with asyncio.timeout(cfg.lite_timeout_seconds):
+                if is_bedrock_url(cfg.lite_base_url):
+                    resp = await send_bedrock(
+                        client,
+                        base_url=cfg.lite_base_url,
+                        model=cfg.lite_model,
+                        orig_body=body,
+                        out_body=out,
+                        in_headers=in_headers,
+                        provider=provider,
+                        stream=False,
+                        api_key=cfg.lite_api_key,
+                        disable_thinking=cfg.lite_disable_thinking,
+                        triage=False,
+                        timeout=None,
+                    )
+                    raw = await resp.aread()
+                    await resp.aclose()
+                    return resp.status_code, raw
                 resp = await client.post(
                     url + query, content=json.dumps(out).encode(), headers=hdrs
                 )
@@ -611,7 +673,9 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             url, out_body, hdrs = _outbound(cfg, body, in_headers, "frontier", provider, True)
             try:
                 easy, triaged, triage_usage = await _triage(
-                    await send(url, out_body, hdrs), provider, record["stream"]
+                    await send("frontier", url, out_body, hdrs, triage=True),
+                    provider,
+                    record["stream"],
                 )
             except httpx.TransportError as exc:
                 return _bad_gateway(exc)
@@ -634,7 +698,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
         can_fall_back = decision.tier == "lite" and cfg.route_mode != "lite"
         escalation = ""
         try:
-            upstream = triaged or await send(url, out_body, hdrs)
+            upstream = triaged or await send(decision.tier, url, out_body, hdrs)
             if can_fall_back and upstream.status_code >= 500:
                 escalation = "lite_failed"
                 await upstream.aclose()
@@ -679,7 +743,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
                 }
             )
             try:
-                upstream = await send(url, out_body, hdrs)
+                upstream = await send("frontier", url, out_body, hdrs)
             except httpx.TransportError as exc:
                 return _bad_gateway(exc)
 

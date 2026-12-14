@@ -22,6 +22,8 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     ("model", "mode_env", "mode", "reason"),
     [
         (OPENAI, None, "judge", "openai frontier model"),
+        ("openai.gpt-oss-120b-1:0", None, "judge", "openai frontier model"),
+        ("us.openai.gpt-6.1-terra", None, "judge", "openai frontier model"),
         ("anthropic/claude-opus-5.5", None, "hybrid", "default"),
         (OPENAI, "", "judge", "openai frontier model"),
         (OPENAI, "hybrid", "hybrid", "set"),

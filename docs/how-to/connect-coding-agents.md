@@ -31,6 +31,21 @@ Examples: OpenCode, Pi, Aider and Cursor with an OpenAI provider.
 
 2. Start the agent.
 
+## Mix Amazon Bedrock with a local lite model
+
+You can point the frontier tier at Amazon Bedrock and the lite tier at local Ollama. Install the
+`bedrock` extra if you use an AWS profile (`aws login` or `aws sso login`). You do not need the
+extra if you use `AWS_BEARER_TOKEN_BEDROCK` or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
+
+```sh
+export THETARELAY_FRONTIER_BASE_URL=https://bedrock-runtime.us-east-1.amazonaws.com
+export THETARELAY_FRONTIER_MODEL=us.anthropic.claude-opus-5-5-v1:0
+export THETARELAY_LITE_BASE_URL=http://127.0.0.1:11434
+export THETARELAY_LITE_MODEL=qwen3:8b
+export THETARELAY_LITE_MAX_REQUEST_CHARS=128000
+thetarelay proxy --debug
+```
+
 ## Make sure that routing works
 
 1. Start the proxy with `--debug`.
