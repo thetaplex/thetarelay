@@ -538,6 +538,8 @@ def cmd_run(args: argparse.Namespace) -> None:
                 f"patch={rec['patch_chars']}B",
                 flush=True,
             )
+        # Images are 5-10 GB each; keep only the current one or the disk fills by ~task 35.
+        subprocess.run(["docker", "rmi", inst["image_key"]], check=False, capture_output=True)
 
 
 def cmd_grade(args: argparse.Namespace) -> None:

@@ -1,14 +1,13 @@
 # Benchmarks
 
-Results of ThetaRelay on SWE-bench Verified. Run date: 2026-12-14. This page lists 20 tasks;
-60-task results are pending.
+Results of ThetaRelay on SWE-bench Verified. Run dates: 2026-12-14 and 2026-12-15.
 
 ## Method
 
 | Item | Value |
 |---|---|
 | Benchmark | [SWE-bench Verified](https://www.swebench.com/) |
-| Tasks | 20, chosen by `scripts/swebench_eval/select_tasks.py`: 6 of difficulty `<15 min fix`, 8 of `15 min - 1 hour`, 6 of `1-4 hours`, spread over repositories. The list is `scripts/swebench_eval/tasks_20.json`. |
+| Tasks | 60, chosen by `scripts/swebench_eval/select_tasks.py`: 18 of difficulty `<15 min fix`, 24 of `15 min - 1 hour`, 18 of `1-4 hours`, spread over repositories. The list is `scripts/swebench_eval/tasks_60.json`. The first 20 are `tasks_20.json`. |
 | Agent | [Pi](https://pi.dev/), one attempt per task |
 | Frontier model | Claude Opus 5.5 on Amazon Bedrock |
 | Lite model | Claude Haiku 5.5 on Amazon Bedrock |
@@ -18,66 +17,88 @@ Results of ThetaRelay on SWE-bench Verified. Run date: 2026-12-14. This page lis
 
 ## Arms
 
-Each arm is one setup run on all 20 tasks.
-
-| Arm | Setup | Settings |
-|---|---|---|
-| `opus` | Opus only | `THETARELAY_ROUTE_MODE=frontier` |
-| `opus-haiku` | ThetaRelay, defaults | `THETARELAY_ROUTE_MODE=hybrid` |
-| `opus-haiku-t08` | ThetaRelay, tuned | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.8`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
-| `opus-haiku-t08-confirm` | ThetaRelay, tuned, with the stop check that asks the frontier model to confirm each lite stop | Same settings as `opus-haiku-t08` |
-| `haiku` | Haiku only | `THETARELAY_ROUTE_MODE=lite` |
-
-`opus-haiku-t08-confirm` is the setup in the README.
+| Arm | Tasks | Setup | Settings |
+|---|---:|---|---|
+| `opus` | 60 | Opus only | `THETARELAY_ROUTE_MODE=frontier` |
+| `opus-haiku-t08-confirm` | 60 | ThetaRelay, the setup in the README | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.8`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
+| `random-t08` | 60 | Control: random routing instead of the judge, with the same guard and stop check | `random`, `THETARELAY_RANDOM_LITE_SHARE=0.45`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
+| `haiku` | 60 | Haiku only | `THETARELAY_ROUTE_MODE=lite` |
+| `opus-haiku` | 20 | ThetaRelay, defaults | `THETARELAY_ROUTE_MODE=hybrid` |
+| `opus-haiku-t08` | 20 | As `opus-haiku-t08-confirm`, before the stop check asked the frontier model to confirm each lite stop | Same settings as `opus-haiku-t08-confirm` |
 
 ## Results
 
-20 tasks.
+60 tasks.
 
 | Arm | Resolved | Total cost | Cost per task (95% CI) | Lite share of requests | Cache hit |
 |---|---|---:|---|---:|---:|
-| `opus` | 16/20 | $4.31 | $0.215 [0.114, 0.376] | 0.0% | 89.6% |
-| `opus-haiku` | 13/20 | $2.65 | $0.133 [0.053, 0.246] | 61.2% | 81.6% |
-| `opus-haiku-t08` | 14/20 | $3.39 | $0.170 [0.115, 0.237] | 37.2% | 79.8% |
-| `opus-haiku-t08-confirm` | 14/20 | $2.96 | $0.148 [0.090, 0.221] | 44.9% | 78.3% |
-| `haiku` | 12/20 | $0.10 | $0.005 [0.003, 0.008] | 100.0% | 88.2% |
+| `opus` | 48/60 (80.0%) | $10.30 | $0.172 [0.126, 0.232] | 0.0% | 87.7% |
+| `opus-haiku-t08-confirm` | 45/60 (75.0%) | $7.90 | $0.132 [0.104, 0.164] | 48.3% | 80.5% |
+| `random-t08` | 44/60 (73.3%) | $7.94 | $0.132 [0.103, 0.168] | 37.5% | 81.5% |
+| `haiku` | 39/60 (65.0%) | $0.37 | $0.006 [0.005, 0.008] | 100.0% | 89.5% |
+
+20 tasks (the first 20 of the 60).
+
+| Arm | Resolved | Total cost | Cost per task (95% CI) | Lite share of requests |
+|---|---|---:|---|---:|
+| `opus` | 16/20 | $4.31 | $0.215 [0.114, 0.376] | 0.0% |
+| `opus-haiku` | 13/20 | $2.65 | $0.133 [0.053, 0.246] | 61.2% |
+| `opus-haiku-t08` | 14/20 | $3.39 | $0.170 [0.115, 0.237] | 37.2% |
+| `opus-haiku-t08-confirm` | 14/20 | $2.96 | $0.148 [0.090, 0.221] | 44.9% |
+| `haiku` | 12/20 | $0.10 | $0.005 [0.003, 0.008] | 100.0% |
 
 ## Paired comparisons
 
-Each comparison uses the same 20 tasks. Values are the difference of the first arm from the
+Each comparison uses the same tasks. Values are the difference of the first arm from the
 second. Intervals are 95% bootstrap intervals.
 
-| Comparison | Resolved | Cost per task |
-|---|---|---|
-| `opus-haiku-t08-confirm` vs `opus` | -10.0 pp [-29.1, +9.4] | -$0.067 (-31.2%) [-0.165, -0.009] |
-| `opus-haiku-t08` vs `opus` | -10.0 pp [-24.9, +4.0] | -$0.046 (-21.2%) [-0.156, +0.018] |
-| `opus-haiku` vs `opus` | -15.0 pp [-31.1, +1.0] | -$0.083 (-38.4%) [-0.144, -0.037] |
-| `haiku` vs `opus` | -20.0 pp [-36.9, -2.2] | -$0.210 (-97.7%) [-0.370, -0.110] |
-| `opus-haiku-t08-confirm` vs `haiku` | +10.0 pp [-3.1, +22.9] | +$0.143 [+0.086, +0.214] |
+| Comparison | Tasks | Resolved | Cost per task |
+|---|---:|---|---|
+| `opus-haiku-t08-confirm` vs `opus` | 60 | -5.0 pp [-14.0, +3.8] | -$0.040 (-23.3%) [-0.077, -0.015] |
+| `random-t08` vs `opus` | 60 | -6.7 pp [-15.1, +1.4] | -$0.039 (-22.9%) [-0.084, -0.011] |
+| `opus-haiku-t08-confirm` vs `random-t08` | 60 | +1.7 pp [-4.5, +7.9] | -$0.001 (-0.5%) [-0.016, +0.016] |
+| `opus-haiku-t08-confirm` vs `haiku` | 60 | +10.0 pp [+1.1, +19.0] | +$0.126 [+0.099, +0.156] |
+| `haiku` vs `opus` | 60 | -15.0 pp [-26.0, -3.7] | -$0.166 (-96.4%) [-0.225, -0.121] |
+| `opus-haiku-t08-confirm` vs `opus-haiku-t08` | 20 | +0.0 pp [-14.2, +14.2] | -$0.021 (-12.6%) [-0.042, -0.001] |
 
-Only the cost saving of the routed setups and the lower resolve rate of Haiku alone have
-intervals that exclude 0. 20 tasks cannot separate the resolve rates of Opus alone and the
-routed setups.
+What the intervals show:
+
+- ThetaRelay costs about 23% less than Opus alone. The difference in resolved tasks from Opus
+  alone is not significant on 60 tasks.
+- ThetaRelay resolves more tasks than Haiku alone.
+- **The judge does not beat random routing.** `random-t08` sends 37.5% of requests to Haiku at
+  random, with the same lite guard and stop check, and has the same cost and resolve rate. On
+  this benchmark the saving comes from the lite guard and the stop check, not from the judge's
+  choice of steps.
+- The stop check that asks the frontier model to confirm each lite stop saves 12.6% against
+  the earlier stop handling, with no change in resolved tasks.
 
 ## By difficulty
 
-Resolved tasks and cost per task.
+60 tasks. Resolved tasks and cost per task.
 
-| Difficulty | `opus` | `opus-haiku` | `opus-haiku-t08` | `opus-haiku-t08-confirm` | `haiku` |
-|---|---|---|---|---|---|
-| `<15 min fix` (6) | 5/6, $0.088 | 5/6, $0.051 | 5/6, $0.073 | 5/6, $0.063 | 5/6, $0.002 |
-| `15 min - 1 hour` (8) | 7/8, $0.130 | 6/8, $0.067 | 7/8, $0.151 | 6/8, $0.110 | 6/8, $0.006 |
-| `1-4 hours` (6) | 4/6, $0.455 | 2/6, $0.301 | 2/6, $0.292 | 3/6, $0.285 | 1/6, $0.006 |
+| Difficulty | `opus` | `opus-haiku-t08-confirm` | `random-t08` | `haiku` |
+|---|---|---|---|---|
+| `<15 min fix` (18) | 16/18, $0.081 | 15/18, $0.067 | 15/18, $0.071 | 15/18, $0.003 |
+| `15 min - 1 hour` (24) | 20/24, $0.128 | 20/24, $0.111 | 20/24, $0.114 | 19/24, $0.005 |
+| `1-4 hours` (18) | 12/18, $0.321 | 10/18, $0.224 | 9/18, $0.218 | 5/18, $0.010 |
 
 ## Where routing loses
 
-Two tasks of difficulty `1-4 hours` are solved by Opus alone and by no routed setup:
+Tasks solved by Opus alone and not by `opus-haiku-t08-confirm`:
 
-- `astropy__astropy-13398`
-- `pylint-dev__pylint-4551`
+- `astropy__astropy-13398` (`1-4 hours`)
+- `pylint-dev__pylint-4551` (`1-4 hours`)
+- `pytest-dev__pytest-10356` (`1-4 hours`)
+- `django__django-14155` (`15 min - 1 hour`)
+- `matplotlib__matplotlib-25479` (`<15 min fix`)
 
-Routed setups spent less on both and did not resolve them. Most of the resolve-rate gap
-between Opus alone and the routed setups is on `1-4 hours` tasks.
+Tasks solved by `opus-haiku-t08-confirm` and not by Opus alone:
+
+- `sphinx-doc__sphinx-8548` (`1-4 hours`)
+- `django__django-11141` (`15 min - 1 hour`)
+
+Most of the gap is on `1-4 hours` tasks, where Haiku alone also resolves the fewest tasks.
 
 ## Reproduce
 
@@ -86,14 +107,14 @@ The harness needs Docker, the `swebench` Python package (path in `SWEBENCH_PYTHO
 and Ollama with `tev1`. The default settings use Amazon Bedrock in `us-east-1`.
 
 ```sh
-uv run python scripts/swebench_eval/select_tasks.py
 uv run python scripts/swebench_eval/run.py preflight
-uv run python scripts/swebench_eval/run.py run --arms opus,opus-haiku,opus-haiku-t08-confirm,haiku
-uv run python scripts/swebench_eval/run.py grade --arms opus,opus-haiku,opus-haiku-t08-confirm,haiku
+uv run python scripts/swebench_eval/run.py run --tasks scripts/swebench_eval/tasks_60.json --arms opus,opus-haiku-t08-confirm,random-t08,haiku
+uv run python scripts/swebench_eval/run.py grade --arms opus,opus-haiku-t08-confirm,random-t08,haiku
 uv run python scripts/swebench_eval/run.py report --markdown report.md
 ```
 
-`select_tasks.py` rewrites `tasks_20.json`. The results of this page are in
-`scripts/swebench_eval/results/`. To run on a temporary EC2 host, use
+`select_tasks.py` picks a new task list. The results of this page are in
+`scripts/swebench_eval/results/`. Grading pulls one Docker image of 5 to 10 GB per task; on a
+small disk, grade in batches with `--instance-ids`. To run on a temporary EC2 host, use
 `scripts/swebench_eval/aws_bench.py`: `up`, `bootstrap`, `link-bedrock --bedrock-profile
 <profile>`, `ssh "<command>"`, `sync` and `down`.

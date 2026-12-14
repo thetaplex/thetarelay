@@ -4,22 +4,24 @@
 [![PyPI](https://img.shields.io/pypi/v/thetarelay)](https://pypi.org/p/thetarelay)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-Cut your coding agent's model bill by about a third: easy steps go to Haiku, hard ones stay on Opus.
+Cut your coding agent's model bill by about a fifth: easy steps go to Haiku, hard ones stay on Opus.
 
 ![Claude Code fixes a bug through ThetaRelay; each step goes to Haiku, and the report shows the cost against Opus only](docs/assets/demo.gif)
 
 A one-file bug fix, so every step went to Haiku. On real tasks the saving is smaller; see below.
 
-SWE-bench Verified, 20 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bedrock, Pi agent:
+SWE-bench Verified, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bedrock, Pi agent:
 
 | Setup | Resolved | Cost per task |
 |---|---|---|
-| Opus only | 16/20 | $0.215 |
-| ThetaRelay | 14/20 | $0.148 (-31%) |
-| Haiku only | 12/20 | $0.005 |
+| Opus only | 48/60 | $0.172 |
+| ThetaRelay | 45/60 | $0.132 (-23%) |
+| Haiku only | 39/60 | $0.006 |
 
-The cost saving is significant. The difference in resolved tasks is not: 20 tasks cannot
-separate the two. See [Benchmarks](docs/reference/benchmarks.md).
+The cost saving is significant. The difference in resolved tasks from Opus only is not.
+A control run that sent steps to Haiku at random, with the same safety checks, did as well as
+the judge: on this benchmark the judge's choices did not add to the saving. See
+[Benchmarks](docs/reference/benchmarks.md).
 
 ## Quickstart
 
