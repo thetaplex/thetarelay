@@ -20,7 +20,7 @@ Results of ThetaRelay on SWE-bench Verified. Run date: 2026-12-15.
 | Arm | Setup | Settings |
 |---|---|---|
 | `opus` | Opus only | `THETARELAY_ROUTE_MODE=frontier` |
-| `logistic-0.7` | ThetaRelay with the default threshold | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
+| `thetarelay` | ThetaRelay with its defaults | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
 | `haiku` | Haiku only | `THETARELAY_ROUTE_MODE=lite` |
 
 ## Results
@@ -31,7 +31,7 @@ Easy, Medium and Hard are SWE-bench Verified's estimates of a person's fix time:
 | Arm | Resolved | Resolved (Easy) | Resolved (Medium) | Resolved (Hard) | Total cost | Cost per task (95% CI) | Lite share of requests | Cache hit |
 |---|---|---|---|---|---:|---|---:|---:|
 | `opus` | 48/60 (80.0%) | 16/18 | 20/24 | 12/18 | $10.30 | $0.172 [0.126, 0.232] | 0.0% | 87.7% |
-| `logistic-0.7` | 44/60 (73.3%) | 15/18 | 20/24 | 9/18 | $7.89 | $0.131 [0.100, 0.170] | 38.7% | 80.8% |
+| `thetarelay` | 44/60 (73.3%) | 15/18 | 20/24 | 9/18 | $7.89 | $0.131 [0.100, 0.170] | 38.7% | 80.8% |
 | `haiku` | 39/60 (65.0%) | 15/18 | 19/24 | 5/18 | $0.37 | $0.006 [0.005, 0.008] | 100.0% | 89.5% |
 
 ## Paired comparisons
@@ -41,8 +41,8 @@ second. Intervals are 95% bootstrap intervals.
 
 | Comparison | Resolved | Cost per task |
 |---|---|---|
-| `logistic-0.7` vs `opus` | -6.7 pp [-17.1, +3.7] | -$0.040 (-23.4%) [-0.077, -0.015] |
-| `logistic-0.7` vs `haiku` | +8.3 pp [-1.3, +17.9] | +$0.125 [+0.095, +0.162] |
+| `thetarelay` vs `opus` | -6.7 pp [-17.1, +3.7] | -$0.040 (-23.4%) [-0.077, -0.015] |
+| `thetarelay` vs `haiku` | +8.3 pp [-1.3, +17.9] | +$0.125 [+0.095, +0.162] |
 
 What the intervals show:
 
@@ -62,11 +62,11 @@ Limits of these results:
 
 ## Where routing loses
 
-Tasks solved by Opus alone and not by `logistic-0.7`: `astropy__astropy-13398`,
+Tasks solved by Opus alone and not by `thetarelay`: `astropy__astropy-13398`,
 `django__django-14155`, `matplotlib__matplotlib-25479`, `pylint-dev__pylint-8898`,
 `pytest-dev__pytest-5787`, `sphinx-doc__sphinx-11510`, `sphinx-doc__sphinx-9229`.
 
-Tasks solved by `logistic-0.7` and not by Opus alone: `astropy__astropy-14369`,
+Tasks solved by `thetarelay` and not by Opus alone: `astropy__astropy-14369`,
 `scikit-learn__scikit-learn-14629`, `sphinx-doc__sphinx-8548`.
 
 ## Reproduce
@@ -77,8 +77,8 @@ RTK. The default settings use Amazon Bedrock in `us-east-1`.
 
 ```sh
 uv run python scripts/swebench_eval/run.py preflight
-uv run python scripts/swebench_eval/run.py run --tasks scripts/swebench_eval/tasks_60.json --arms opus,logistic-0.7,haiku
-uv run python scripts/swebench_eval/run.py grade --arms opus,logistic-0.7,haiku
+uv run python scripts/swebench_eval/run.py run --tasks scripts/swebench_eval/tasks_60.json --arms opus,thetarelay,haiku
+uv run python scripts/swebench_eval/run.py grade --arms opus,thetarelay,haiku
 uv run python scripts/swebench_eval/run.py report --markdown report.md
 ```
 

@@ -2,8 +2,8 @@
 
 Usage:
     uv run python scripts/swebench_eval/run.py preflight
-    uv run python scripts/swebench_eval/run.py run --arms opus,logistic-0.6,haiku --limit 1
-    uv run python scripts/swebench_eval/run.py grade --arms opus,logistic-0.6,haiku
+    uv run python scripts/swebench_eval/run.py run --arms opus,thetarelay,haiku --limit 1
+    uv run python scripts/swebench_eval/run.py grade --arms opus,thetarelay,haiku
     uv run python scripts/swebench_eval/run.py report --markdown results/report.md
 """
 
@@ -41,13 +41,9 @@ DEFAULT_SWEBENCH_PY = os.environ.get("SWEBENCH_PYTHON", "/opt/swebench-venv/bin/
 ARMS: dict[str, dict[str, str]] = {
     "opus": {"THETARELAY_ROUTE_MODE": "frontier"},
     # Hybrid routing with the built-in judge; guard and stop check on.
-    "logistic-0.6": {
-        "THETARELAY_ROUTE_MODE": "hybrid",
-        "THETARELAY_EASY_THRESHOLD": "0.6",
-        "THETARELAY_LITE_GUARD": "irreversible",
-        "THETARELAY_ESCALATE_ON_STOP": "true",
-    },
-    "logistic-0.7": {
+    # ThetaRelay with its defaults (hybrid, built-in judge, threshold 0.7), the guard and the
+    # stop check: the setup in the README.
+    "thetarelay": {
         "THETARELAY_ROUTE_MODE": "hybrid",
         "THETARELAY_EASY_THRESHOLD": "0.7",
         "THETARELAY_LITE_GUARD": "irreversible",
@@ -609,7 +605,7 @@ def build_report(
             seen_arms.append(arm)
         latest[(arm, iid)] = row
 
-    preferred = ("opus", "logistic-0.6", "logistic-0.7", "haiku")
+    preferred = ("opus", "thetarelay", "haiku")
     arms = arm_order or [a for a in preferred if a in seen_arms] + [
         a for a in seen_arms if a not in preferred
     ]
@@ -797,7 +793,7 @@ def main() -> None:
     p.add_argument("--swebench-python", default=DEFAULT_SWEBENCH_PY)
 
     r = sub.add_parser("run", help="Run Pi through ThetaRelay on SWE-bench tasks")
-    r.add_argument("--arms", default="opus,logistic-0.6,haiku")
+    r.add_argument("--arms", default="opus,thetarelay,haiku")
     r.add_argument("--tasks", default=str(DEFAULT_TASKS))
     r.add_argument("--results", default=str(DEFAULT_RESULTS))
     r.add_argument("--limit", type=int, default=0)
@@ -812,7 +808,7 @@ def main() -> None:
     g = sub.add_parser(
         "grade", help="Grade predictions with official swebench.harness.run_evaluation"
     )
-    g.add_argument("--arms", default="opus,logistic-0.6,haiku")
+    g.add_argument("--arms", default="opus,thetarelay,haiku")
     g.add_argument("--results", default=str(DEFAULT_RESULTS))
     g.add_argument("--instance-ids", default="")
     g.add_argument("--max-workers", type=int, default=2)
