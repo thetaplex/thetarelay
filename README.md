@@ -18,8 +18,16 @@ SWE-bench Verified, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bed
 | ThetaRelay | 44/60 | $0.131 (-23%) |
 | Haiku only | 39/60 | $0.006 |
 
-The cost saving is significant. The difference in resolved tasks from Opus only is not. See
-[Benchmarks](docs/reference/benchmarks.md).
+By task difficulty (SWE-bench's estimate of a person's fix time), ThetaRelay against Opus only:
+
+| Difficulty | Resolved | Cost saving |
+|---|---|---|
+| Easy (<15 min, 18 tasks) | 15/18 vs 16/18 | 12% |
+| Medium (15 min–1 h, 24 tasks) | 20/24 vs 20/24 | 13% |
+| Hard (1–4 h, 18 tasks) | 9/18 vs 12/18 | 32% |
+
+The overall cost saving is significant. The difference in resolved tasks from Opus only is not,
+overall or per difficulty. See [Benchmarks](docs/reference/benchmarks.md).
 
 If ThetaRelay saves you money, star the repo: it helps other people find it.
 

@@ -64,13 +64,30 @@ Limits of these results:
 
 ## By difficulty
 
-Resolved tasks and cost per task.
+SWE-bench Verified labels each task with the time a person needs to fix it. Easy is `<15 min
+fix` (18 tasks), medium is `15 min - 1 hour` (24) and hard is `1-4 hours` (18).
+
+ThetaRelay with the default threshold (`logistic-0.7`) against Opus alone:
+
+| Difficulty | Opus resolved | ThetaRelay resolved | Opus cost per task | ThetaRelay cost per task | Saving | Requests to Haiku |
+|---|---|---|---:|---:|---:|---:|
+| Easy | 16/18 | 15/18 | $0.081 | $0.071 | 12% | 55% |
+| Medium | 20/24 | 20/24 | $0.128 | $0.112 | 13% | 32% |
+| Hard | 12/18 | 9/18 | $0.321 | $0.219 | 32% | 33% |
+
+- Most of the saving is on hard tasks, because they are long: each Haiku step there replaces
+  an expensive Opus step on a large prompt.
+- Most of the lost tasks are hard tasks too. On easy and medium tasks ThetaRelay resolves about
+  as many as Opus alone.
+- Each group has 18 to 24 tasks, so none of these differences is significant on its own.
+
+All four arms, resolved tasks and cost per task:
 
 | Difficulty | `opus` | `logistic-0.7` | `logistic-0.6` | `haiku` |
 |---|---|---|---|---|
-| `<15 min fix` (18) | 16/18, $0.081 | 15/18, $0.071 | 16/18, $0.086 | 15/18, $0.003 |
-| `15 min - 1 hour` (24) | 20/24, $0.128 | 20/24, $0.112 | 21/24, $0.122 | 19/24, $0.005 |
-| `1-4 hours` (18) | 12/18, $0.321 | 9/18, $0.219 | 11/18, $0.313 | 5/18, $0.010 |
+| Easy (18) | 16/18, $0.081 | 15/18, $0.071 | 16/18, $0.086 | 15/18, $0.003 |
+| Medium (24) | 20/24, $0.128 | 20/24, $0.112 | 21/24, $0.122 | 19/24, $0.005 |
+| Hard (18) | 12/18, $0.321 | 9/18, $0.219 | 11/18, $0.313 | 5/18, $0.010 |
 
 ## Where routing loses
 
