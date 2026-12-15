@@ -14,6 +14,9 @@ keywords = [
     "claude-code",
     "opencode",
     "ollama",
+    "anthropic",
+    "bedrock",
+    "openrouter",
     "proxy",
     "llm",
 ]

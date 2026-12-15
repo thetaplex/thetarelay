@@ -49,8 +49,9 @@ proxy to see each routing decision:
 [thetarelay] conv 1af65bd07298 msg 7  P(easy)=0.41  judge; triage → frontier (claude-opus-5-5)  status 200  21734 ms
 ```
 
-Other setups: [OpenRouter](docs/how-to/use-openrouter.md),
-[Amazon Bedrock](docs/how-to/use-amazon-bedrock.md), and one page per agent:
+Other setups: [Anthropic API](docs/how-to/use-anthropic-api.md) (the quickstart),
+[Amazon Bedrock](docs/how-to/use-amazon-bedrock.md), [OpenRouter](docs/how-to/use-openrouter.md),
+and Ollama for the lite tier. One page per agent:
 [Claude Code](docs/how-to/claude-code.md), [OpenCode](docs/how-to/opencode.md),
 [Cursor](docs/how-to/cursor.md), [Aider](docs/how-to/aider.md), [Pi](docs/how-to/set-up-pi.md).
 

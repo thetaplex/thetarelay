@@ -4,8 +4,11 @@ ThetaRelay sends each request of a coding agent to one of two tiers:
 
 | Tier | Default model | Served by |
 |---|---|---|
-| Lite (easy) | `anthropic/claude-haiku-5.5` | A hosted provider such as OpenRouter, or Ollama on your computer |
-| Frontier (hard) | `anthropic/claude-opus-5.5` | OpenRouter |
+| Lite (easy) | `claude-haiku-5-5` with `--preset anthropic`; `anthropic/claude-haiku-5.5` by default | The Anthropic API, Amazon Bedrock, OpenRouter, or Ollama on your computer |
+| Frontier (hard) | `claude-opus-5-5` with `--preset anthropic`; `anthropic/claude-opus-5.5` by default | The Anthropic API, Amazon Bedrock, or OpenRouter |
+
+Each tier has its own provider, so you can mix them. For example: Amazon Bedrock for the
+frontier tier and Ollama for the lite tier.
 
 One model writes the full response. ThetaRelay never mixes the output of two models in one
 response, and it never shows one model's output to another model for approval. Each response

@@ -1,7 +1,7 @@
 # Tested models
 
 ThetaRelay is tested to reduce cost with one setup: **Claude Opus 5.5** as the frontier model
-and **Claude Haiku 5.5** as the lite model, both on OpenRouter. These are the defaults. In our
+and **Claude Haiku 5.5** as the lite model. The benchmarks ran on Amazon Bedrock. In our
 test, this setup cost 32% less than Opus alone, with the same results.
 
 For the measured results, see [Benchmarks](benchmarks.md).
@@ -10,7 +10,16 @@ With other models, ThetaRelay can cost more than no routing. Measure before you 
 
 ## Use the tested setup
 
-Keep the default settings and give both tiers your OpenRouter key:
+The Anthropic preset sets both tiers to these models:
+
+```sh
+export ANTHROPIC_API_KEY=sk-ant-...
+thetarelay proxy --preset anthropic
+```
+
+See [Use the Anthropic API](../how-to/use-anthropic-api.md). The same models also work on
+[Amazon Bedrock](../how-to/use-amazon-bedrock.md) and on OpenRouter. For OpenRouter, keep the
+default settings and give both tiers your key:
 
 ```sh
 export OPENROUTER_API_KEY=sk-or-...

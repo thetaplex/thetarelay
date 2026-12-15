@@ -14,7 +14,7 @@ Set the base URL of the agent to the proxy address. The default address is
 
 Setups for the proxy itself:
 
-- [Anthropic API for both tiers](../reference/configuration.md#presets): `--preset anthropic`
+- [Anthropic API](use-anthropic-api.md): `--preset anthropic`
 - [OpenRouter](use-openrouter.md)
 - [Amazon Bedrock](use-amazon-bedrock.md)
 
@@ -26,9 +26,16 @@ Setups for the proxy itself:
 
 ## Keys
 
-ThetaRelay sends the frontier key (`OPENROUTER_API_KEY` or `THETARELAY_FRONTIER_API_KEY`) to
-the frontier tier in place of the key of the agent. If neither variable is set, it sends the
-key of the agent. It never sends the key of the agent to the lite tier.
+`THETARELAY_FRONTIER_API_KEY` is the key for the frontier tier. If it is empty, ThetaRelay uses
+a key that depends on the provider:
+
+- Anthropic API: the key of the agent. With `--preset anthropic`, the lite tier uses
+  `ANTHROPIC_API_KEY`.
+- Amazon Bedrock: `AWS_BEARER_TOKEN_BEDROCK`, AWS environment variables, or the AWS credential
+  chain.
+- Other URLs (OpenRouter): `OPENROUTER_API_KEY`, then the key of the agent.
+
+ThetaRelay never sends the key of the agent to the lite tier.
 
 ## Make sure that routing works
 

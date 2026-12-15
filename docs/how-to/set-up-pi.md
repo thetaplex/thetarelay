@@ -2,7 +2,9 @@
 
 This guide starts from a computer that has none of these tools. At the end, the
 [Pi](https://pi.dev/) coding agent sends each request through ThetaRelay. ThetaRelay sends
-easy steps to a local model and hard steps to a frontier model on OpenRouter.
+easy steps to a local model and hard steps to a frontier model. The example uses OpenRouter for
+the frontier model. Other providers work too: see [Use the Anthropic API](use-anthropic-api.md),
+[Use Amazon Bedrock](use-amazon-bedrock.md) and [Use OpenRouter](use-openrouter.md).
 
 | Tool | What it does |
 |---|---|

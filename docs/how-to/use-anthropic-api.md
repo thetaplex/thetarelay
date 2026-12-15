@@ -1,0 +1,56 @@
+# How to use the Anthropic API
+
+Send both tiers to the Anthropic API. This is the quickest setup. It uses Claude Opus 5.5 for
+hard requests and Claude Haiku 5.5 for easy requests.
+
+## Prerequisites
+
+- [uv](https://docs.astral.sh/uv/getting-started/installation/)
+- An Anthropic API key
+
+## Steps
+
+1. Start the proxy:
+
+   ```sh
+   export ANTHROPIC_API_KEY=sk-ant-...
+   uvx thetarelay proxy --preset anthropic
+   ```
+
+2. Connect your agent. For Claude Code, in a second terminal:
+
+   ```sh
+   export ANTHROPIC_API_KEY=sk-ant-...
+   ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude
+   ```
+
+   The frontier tier sends the agent's own key, so Claude Code needs the API key too. Without
+   it, Claude Code uses its own login.
+
+   For other agents, see [Connect a coding agent](connect-coding-agents.md).
+
+## What the preset sets
+
+| Setting | Value |
+|---|---|
+| `THETARELAY_FRONTIER_BASE_URL` and `THETARELAY_LITE_BASE_URL` | `https://api.anthropic.com` |
+| `THETARELAY_FRONTIER_MODEL` | `claude-opus-5-5` |
+| `THETARELAY_LITE_MODEL` | `claude-haiku-5-5` |
+
+The lite tier uses `THETARELAY_LITE_API_KEY`, or `ANTHROPIC_API_KEY` if that is empty. The
+proxy does not start without one of them. ThetaRelay sends the key as `x-api-key`. The frontier
+tier uses the key of the agent unless you set `THETARELAY_FRONTIER_API_KEY`.
+
+`THETARELAY_PRESET=anthropic` is the same as `--preset anthropic`.
+
+## Use other models
+
+A `THETARELAY_*` variable you set wins over the preset:
+
+```sh
+export THETARELAY_LITE_MODEL=<model id>
+```
+
+To mix providers, set the base URL and model of one tier. See
+[Configuration](../reference/configuration.md). Only the Opus 5.5 and Haiku 5.5 pair is
+tested: see [Tested models](../reference/tested-models.md).

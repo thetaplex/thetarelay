@@ -10,6 +10,7 @@ The text follows ASD-STE100 Simplified Technical English. Dates use ISO 8601.
   - [OpenCode](how-to/opencode.md)
   - [Cursor](how-to/cursor.md)
   - [Aider](how-to/aider.md)
+- [Use the Anthropic API](how-to/use-anthropic-api.md)
 - [Use OpenRouter for both tiers](how-to/use-openrouter.md)
 - [Use Amazon Bedrock](how-to/use-amazon-bedrock.md)
 - [Check your savings](how-to/check-your-savings.md)
