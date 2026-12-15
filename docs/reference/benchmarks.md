@@ -25,11 +25,14 @@ Results of ThetaRelay on SWE-bench Verified. Run date: 2026-12-15.
 
 ## Results
 
-| Arm | Resolved | Total cost | Cost per task (95% CI) | Lite share of requests | Cache hit |
-|---|---|---:|---|---:|---:|
-| `opus` | 48/60 (80.0%) | $10.30 | $0.172 [0.126, 0.232] | 0.0% | 87.7% |
-| `logistic-0.7` | 44/60 (73.3%) | $7.89 | $0.131 [0.100, 0.170] | 38.7% | 80.8% |
-| `haiku` | 39/60 (65.0%) | $0.37 | $0.006 [0.005, 0.008] | 100.0% | 89.5% |
+Easy, Medium and Hard are SWE-bench Verified's estimates of a person's fix time: `<15 min fix`
+(18 tasks), `15 min - 1 hour` (24) and `1-4 hours` (18).
+
+| Arm | Resolved | Resolved (Easy) | Resolved (Medium) | Resolved (Hard) | Total cost | Cost per task (95% CI) | Lite share of requests | Cache hit |
+|---|---|---|---|---|---:|---|---:|---:|
+| `opus` | 48/60 (80.0%) | 16/18 | 20/24 | 12/18 | $10.30 | $0.172 [0.126, 0.232] | 0.0% | 87.7% |
+| `logistic-0.7` | 44/60 (73.3%) | 15/18 | 20/24 | 9/18 | $7.89 | $0.131 [0.100, 0.170] | 38.7% | 80.8% |
+| `haiku` | 39/60 (65.0%) | 15/18 | 19/24 | 5/18 | $0.37 | $0.006 [0.005, 0.008] | 100.0% | 89.5% |
 
 ## Paired comparisons
 
@@ -45,6 +48,10 @@ What the intervals show:
 
 - With the default threshold (0.7), ThetaRelay costs about 23% less than Opus alone. The
   difference in resolved tasks from Opus alone is not significant on 60 tasks.
+- By difficulty, ThetaRelay saves 12% on easy tasks ($0.071 against $0.081 per task), 13% on
+  medium tasks ($0.112 against $0.128) and 32% on hard tasks ($0.219 against $0.321). Hard tasks
+  are long, so each Haiku step there replaces an expensive Opus step. Most lost tasks are hard
+  too. With 18 to 24 tasks per group, none of these differences is significant on its own.
 
 Limits of these results:
 
@@ -52,33 +59,6 @@ Limits of these results:
   are not a held-out test.
 - The ThetaRelay run had a prompt-cache miss on the second request of each task, fixed after the run
   (see the changelog). Without it, ThetaRelay would have cost less.
-
-## By difficulty
-
-SWE-bench Verified labels each task with the time a person needs to fix it. Easy is `<15 min
-fix` (18 tasks), medium is `15 min - 1 hour` (24) and hard is `1-4 hours` (18).
-
-ThetaRelay with the default threshold (`logistic-0.7`) against Opus alone:
-
-| Difficulty | Opus resolved | ThetaRelay resolved | Opus cost per task | ThetaRelay cost per task | Saving | Requests to Haiku |
-|---|---|---|---:|---:|---:|---:|
-| Easy | 16/18 | 15/18 | $0.081 | $0.071 | 12% | 55% |
-| Medium | 20/24 | 20/24 | $0.128 | $0.112 | 13% | 32% |
-| Hard | 12/18 | 9/18 | $0.321 | $0.219 | 32% | 33% |
-
-- Most of the saving is on hard tasks, because they are long: each Haiku step there replaces
-  an expensive Opus step on a large prompt.
-- Most of the lost tasks are hard tasks too. On easy and medium tasks ThetaRelay resolves about
-  as many as Opus alone.
-- Each group has 18 to 24 tasks, so none of these differences is significant on its own.
-
-All three arms, resolved tasks and cost per task:
-
-| Difficulty | `opus` | `logistic-0.7` | `haiku` |
-|---|---|---|---|
-| Easy (18) | 16/18, $0.081 | 15/18, $0.071 | 15/18, $0.003 |
-| Medium (24) | 20/24, $0.128 | 20/24, $0.112 | 19/24, $0.005 |
-| Hard (18) | 12/18, $0.321 | 9/18, $0.219 | 5/18, $0.010 |
 
 ## Where routing loses
 
