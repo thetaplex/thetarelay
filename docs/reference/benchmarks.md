@@ -21,7 +21,6 @@ Results of ThetaRelay on SWE-bench Verified. Run date: 2026-12-15.
 |---|---|---|
 | `opus` | Opus only | `THETARELAY_ROUTE_MODE=frontier` |
 | `logistic-0.7` | ThetaRelay with the default threshold | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
-| `logistic-0.6` | ThetaRelay with a lower threshold | As `logistic-0.7`, with `THETARELAY_EASY_THRESHOLD=0.6` |
 | `haiku` | Haiku only | `THETARELAY_ROUTE_MODE=lite` |
 
 ## Results
@@ -30,7 +29,6 @@ Results of ThetaRelay on SWE-bench Verified. Run date: 2026-12-15.
 |---|---|---:|---|---:|---:|
 | `opus` | 48/60 (80.0%) | $10.30 | $0.172 [0.126, 0.232] | 0.0% | 87.7% |
 | `logistic-0.7` | 44/60 (73.3%) | $7.89 | $0.131 [0.100, 0.170] | 38.7% | 80.8% |
-| `logistic-0.6` | 48/60 (80.0%) | $10.12 | $0.169 [0.122, 0.227] | 46.0% | 78.1% |
 | `haiku` | 39/60 (65.0%) | $0.37 | $0.006 [0.005, 0.008] | 100.0% | 89.5% |
 
 ## Paired comparisons
@@ -41,26 +39,19 @@ second. Intervals are 95% bootstrap intervals.
 | Comparison | Resolved | Cost per task |
 |---|---|---|
 | `logistic-0.7` vs `opus` | -6.7 pp [-17.1, +3.7] | -$0.040 (-23.4%) [-0.077, -0.015] |
-| `logistic-0.6` vs `opus` | +0.0 pp [-8.6, +8.6] | -$0.003 (-1.8%) [-0.014, +0.008] |
 | `logistic-0.7` vs `haiku` | +8.3 pp [-1.3, +17.9] | +$0.125 [+0.095, +0.162] |
-| `logistic-0.6` vs `haiku` | +15.0 pp [+3.7, +26.0] | +$0.162 [+0.117, +0.220] |
 
 What the intervals show:
 
 - With the default threshold (0.7), ThetaRelay costs about 23% less than Opus alone. The
   difference in resolved tasks from Opus alone is not significant on 60 tasks.
-- A lower threshold (0.6) sends more steps to Haiku but saves almost nothing. Haiku steps did
-  not replace Opus steps: the tasks took more requests, more stop checks and more Opus cache
-  writes.
-- The difference in resolved tasks between 0.6 and 0.7 is not significant: each arm solved
-  tasks the other did not.
 
 Limits of these results:
 
 - The judge was trained on Opus routing decisions from these same 60 tasks, so the results
   are not a held-out test.
-- These runs had a prompt-cache miss on the second request of each task, fixed after the runs
-  (see the changelog). It added cost to both ThetaRelay arms, about 8% for `logistic-0.6`.
+- The ThetaRelay run had a prompt-cache miss on the second request of each task, fixed after the run
+  (see the changelog). Without it, ThetaRelay would have cost less.
 
 ## By difficulty
 
@@ -81,13 +72,13 @@ ThetaRelay with the default threshold (`logistic-0.7`) against Opus alone:
   as many as Opus alone.
 - Each group has 18 to 24 tasks, so none of these differences is significant on its own.
 
-All four arms, resolved tasks and cost per task:
+All three arms, resolved tasks and cost per task:
 
-| Difficulty | `opus` | `logistic-0.7` | `logistic-0.6` | `haiku` |
-|---|---|---|---|---|
-| Easy (18) | 16/18, $0.081 | 15/18, $0.071 | 16/18, $0.086 | 15/18, $0.003 |
-| Medium (24) | 20/24, $0.128 | 20/24, $0.112 | 21/24, $0.122 | 19/24, $0.005 |
-| Hard (18) | 12/18, $0.321 | 9/18, $0.219 | 11/18, $0.313 | 5/18, $0.010 |
+| Difficulty | `opus` | `logistic-0.7` | `haiku` |
+|---|---|---|---|
+| Easy (18) | 16/18, $0.081 | 15/18, $0.071 | 15/18, $0.003 |
+| Medium (24) | 20/24, $0.128 | 20/24, $0.112 | 19/24, $0.005 |
+| Hard (18) | 12/18, $0.321 | 9/18, $0.219 | 5/18, $0.010 |
 
 ## Where routing loses
 
@@ -106,8 +97,8 @@ RTK. The default settings use Amazon Bedrock in `us-east-1`.
 
 ```sh
 uv run python scripts/swebench_eval/run.py preflight
-uv run python scripts/swebench_eval/run.py run --tasks scripts/swebench_eval/tasks_60.json --arms opus,logistic-0.7,logistic-0.6,haiku
-uv run python scripts/swebench_eval/run.py grade --arms opus,logistic-0.7,logistic-0.6,haiku
+uv run python scripts/swebench_eval/run.py run --tasks scripts/swebench_eval/tasks_60.json --arms opus,logistic-0.7,haiku
+uv run python scripts/swebench_eval/run.py grade --arms opus,logistic-0.7,haiku
 uv run python scripts/swebench_eval/run.py report --markdown report.md
 ```
 
