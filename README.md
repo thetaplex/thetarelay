@@ -21,6 +21,8 @@ SWE-bench Verified, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bed
 The cost saving is significant. The difference in resolved tasks from Opus only is not. See
 [Benchmarks](docs/reference/benchmarks.md).
 
+If ThetaRelay saves you money, star the repo: it helps other people find it.
+
 ## Quickstart
 
 For Claude Code with an Anthropic API key. Prerequisite: [uv](https://docs.astral.sh/uv/getting-started/installation/).
