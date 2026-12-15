@@ -8,10 +8,12 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import random
 import re
 import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Any, Literal
 
 import httpx
@@ -20,22 +22,6 @@ from .config import RouterConfig
 from .steps import Group, classify, last_program
 
 Tier = Literal["lite", "frontier"]
-
-JUDGE_QUESTION = {
-    "route": {
-        "type": "choice",
-        "instructions": (
-            "A coding agent is about to take its next step. Can a small, fast model handle "
-            "this step correctly, or does it need a frontier model?"
-        ),
-        "criteria": {
-            "easy": "Routine: read or search files, list, run a command, trivial one-line "
-            "edit, or a simple factual answer",
-            "hard": "Needs reasoning: debugging a failure, planning, design, multi-file or "
-            "subtle edits, reviews, performance or concurrency problems",
-        },
-    }
-}
 
 # Signs that a tool result is a failure. A failure keeps the conversation on the frontier tier.
 # Structured signals come first (see _failure); keywords are the fallback.
@@ -57,9 +43,6 @@ _UNITTEST_RAN = re.compile(r"^Ran \d+ tests?\b")
 _SUMMARY_FAILED = re.compile(r"\b[1-9]\d* (failed|errors?)\b|FAILED")
 _SEARCHES = frozenset({"rg", "grep", "egrep", "fgrep"})
 _REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
-_STEP_LIMIT = 12
-_GOAL_CHARS = 300
-_LAST_CHARS = 800
 
 
 @dataclass
@@ -73,6 +56,8 @@ class Event:
     failure: str | None = None
     group: Group | None = None
     command: str | None = None
+    # Calls only: the raw argument text. `group` is also set on calls.
+    args: str = ""
 
     @property
     def failed(self) -> bool:
@@ -83,12 +68,12 @@ class Event:
 class Decision:
     tier: Tier
     reason: str
-    judge_state: dict[str, Any] = field(default_factory=dict)
     p_easy: float | None = None
     judge_ms: float | None = None
-    judge_error: str | None = None
     # The frontier request carries the triage note: the frontier model may hand the step back.
     triage: bool = False
+    # Numeric request-time features of the agent state, for training a router offline.
+    features: dict[str, float] = field(default_factory=dict)
 
 
 def _text(content: Any) -> str:
@@ -169,7 +154,16 @@ def events(body: dict[str, Any], provider: str) -> list[Event]:
                 fn = tc.get("function") or {}
                 if isinstance(tc.get("id"), str):
                     calls[tc["id"]] = (fn.get("name", ""), fn.get("arguments", ""))
-                out.append(Event("call", f"{fn.get('name', '')} {fn.get('arguments', '')}"))
+                a = fn.get("arguments", "")
+                a = a if isinstance(a, str) else json.dumps(a)
+                out.append(
+                    Event(
+                        "call",
+                        f"{fn.get('name', '')} {a}",
+                        group=classify(fn.get("name", ""), a),
+                        args=a,
+                    )
+                )
             continue
         if isinstance(content, str):
             out.append(Event("assistant" if role == "assistant" else "user", content))
@@ -182,7 +176,14 @@ def events(body: dict[str, Any], provider: str) -> list[Event]:
                 args = json.dumps(block.get("input", {}), ensure_ascii=False)
                 if isinstance(block.get("id"), str):
                     calls[block["id"]] = (block.get("name", ""), args)
-                out.append(Event("call", f"{block.get('name', '')} {args}"))
+                out.append(
+                    Event(
+                        "call",
+                        f"{block.get('name', '')} {args}",
+                        group=classify(block.get("name", ""), args),
+                        args=args,
+                    )
+                )
             elif kind == "tool_result":
                 text = _text(block.get("content", ""))
                 group, cmd = _link(calls, block.get("tool_use_id"))
@@ -193,32 +194,6 @@ def events(body: dict[str, Any], provider: str) -> list[Event]:
         if e.kind == "user":
             e.text = _REMINDER.sub("", e.text).strip()
     return [e for e in out if e.text.strip() or e.kind == "result"]
-
-
-def _one_line(text: str, limit: int) -> str:
-    flat = " ".join(text.split())
-    return flat if len(flat) <= limit else flat[: limit - 1] + "…"
-
-
-def _step_line(e: Event) -> str:
-    if e.kind == "result":
-        lines = e.text.strip().splitlines() or [""]
-        if e.failure is not None:
-            return "result FAILED: " + _one_line(e.failure, 120)
-        return "result ok: " + _one_line(lines[-1], 80)
-    return f"{e.kind}: " + _one_line(e.text, 120)
-
-
-def summarize(evs: list[Event]) -> dict[str, Any]:
-    """The judge's view of the conversation: goal, recent steps, last message (<2k tokens)."""
-    goal = next((e.text for e in reversed(evs) if e.kind == "user"), "")
-    last = evs[-1] if evs else Event("user", "")
-    return {
-        "goal": _one_line(goal, _GOAL_CHARS),
-        "recent_steps": "\n".join(_step_line(e) for e in evs[-_STEP_LIMIT:]),
-        "last_message": f"[{last.kind}] " + last.text.strip()[-_LAST_CHARS:],
-        "failed_results": sum(e.failed for e in evs),
-    }
 
 
 def requests_since_failure(evs: list[Event]) -> int | None:
@@ -235,6 +210,61 @@ def requests_since_failure(evs: list[Event]) -> int | None:
     return None
 
 
+_PATH_KEYS = ("path", "file_path", "filename")
+_KINDS = {"user": 0, "assistant": 1, "call": 2, "result": 3}
+_GROUP_NUM = {"read": 0, "run": 1, "write": 2, "irreversible": 3}
+
+
+def _paths(args: str) -> set[str]:
+    try:
+        d = json.loads(args)
+    except ValueError:
+        return set()
+    return {v for k in _PATH_KEYS if isinstance(d, dict) and isinstance(v := d.get(k), str)}
+
+
+def features(evs: list[Event], body: dict[str, Any]) -> dict[str, float]:
+    """Numbers only (no paths or text) that describe the agent state, for an offline router."""
+    calls = [e for e in evs if e.kind == "call"]
+    writes = [e for e in calls if e.group == "write"]
+    runs = [e for e in evs if e.kind == "result" and e.group == "run"]
+    last_write = max(
+        (i for i, e in enumerate(evs) if e.kind == "call" and e.group == "write"), default=-1
+    )
+    last_run = max(
+        (i for i, e in enumerate(evs) if e.kind == "call" and e.group == "run"), default=-1
+    )
+    ok_run_after = any(
+        e.kind == "result" and e.group == "run" and not e.failed for e in evs[last_write + 1 :]
+    )
+    since_user = next((i for i in range(len(evs) - 1, -1, -1) if evs[i].kind == "user"), -1)
+    since = requests_since_failure(evs)
+    last = evs[-1] if evs else None
+    return {
+        "n_events": len(evs),
+        **{f"n_{g}": sum(e.group == g for e in calls) for g in ("read", "run", "write")},
+        "n_irreversible": sum(e.group == "irreversible" for e in calls),
+        "writes_since_run": sum(
+            e.group == "write" for e in evs[last_run + 1 :] if e.kind == "call"
+        ),
+        "runs_since_write": sum(
+            e.group == "run" for e in evs[last_write + 1 :] if e.kind == "call"
+        ),
+        "unverified_edit": float(last_write >= 0 and not ok_run_after),
+        "last_run_failed": float(bool(runs) and runs[-1].failed),
+        "failed_results": sum(e.failed for e in evs),
+        "requests_since_failure": -1 if since is None else since,
+        "last_call_group": _GROUP_NUM.get(calls[-1].group or "", -1) if calls else -1,
+        "files_written": len(set().union(*(_paths(e.args) for e in writes))),
+        "write_chars_total": sum(len(e.args) for e in writes),
+        "last_write_chars": len(writes[-1].args) if writes else 0,
+        "last_kind": _KINDS[last.kind] if last else -1,
+        "last_text_chars": len(last.text) if last else 0,
+        "calls_since_user": sum(e.kind == "call" for e in evs[since_user + 1 :]),
+        "request_chars": request_chars(body),
+    }
+
+
 def conversation_key(evs: list[Event]) -> str:
     first = next((e.text for e in evs if e.kind == "user"), "")
     return hashlib.sha256(first.encode()).hexdigest()[:12]
@@ -244,28 +274,21 @@ def request_chars(body: dict[str, Any]) -> int:
     return len(json.dumps([body.get("system"), body.get("messages"), body.get("tools")]))
 
 
-async def ask_judge(cfg: RouterConfig, client: httpx.AsyncClient, state: dict[str, Any]) -> float:
-    """Return the judge's P(easy). Raise on any transport or format error."""
-    headers = {"Authorization": f"Bearer {cfg.judge_api_key}"} if cfg.judge_api_key else {}
-    resp = await client.post(
-        cfg.judge_url,
-        json={"model": cfg.judge_model, "state": state, "questions": JUDGE_QUESTION},
-        headers=headers,
-        timeout=cfg.judge_timeout_seconds,
-    )
-    resp.raise_for_status()
-    return float(resp.json()["answers"]["route"]["probabilities"]["easy"])
+# Built-in judge: logistic regression on `features`, scaler folded into the weights.
+WEIGHTS: dict[str, Any] = json.loads((Path(__file__).parent / "judge_weights.json").read_text())
 
 
-async def _judge(
-    cfg: RouterConfig, client: httpx.AsyncClient, state: dict[str, Any]
-) -> tuple[float | None, float, str | None]:
+def logistic_p_easy(feats: dict[str, float]) -> float:
+    """P(the frontier model would call this step easy); a missing feature counts as 0."""
+    pairs = zip(WEIGHTS["features"], WEIGHTS["weights"], strict=True)
+    z = WEIGHTS["bias"] + sum(w * feats.get(n, 0.0) for n, w in pairs)
+    return 1.0 / (1.0 + math.exp(-z)) if z > -700 else 0.0
+
+
+def _judge(feats: dict[str, float]) -> tuple[float, float]:
     started = time.perf_counter()
-    try:
-        p_easy = await ask_judge(cfg, client, state)
-    except Exception as exc:
-        return None, (time.perf_counter() - started) * 1000.0, repr(exc)
-    return p_easy, (time.perf_counter() - started) * 1000.0, None
+    p = logistic_p_easy(feats)
+    return p, (time.perf_counter() - started) * 1000.0
 
 
 async def decide(
@@ -275,7 +298,7 @@ async def decide(
     # Shadow routing: record the judge's answer on paths that skip it; tier and reason stay.
     # Without a turn log nobody sees the answer, so the agent must not wait for it.
     if cfg.shadow_share > 0 and cfg.turn_log_path and d.judge_ms is None:
-        d.p_easy, d.judge_ms, d.judge_error = await _judge(cfg, client, d.judge_state)
+        d.p_easy, d.judge_ms = _judge(d.features)
     return d
 
 
@@ -283,29 +306,32 @@ async def _decide(
     cfg: RouterConfig, client: httpx.AsyncClient, body: dict[str, Any], provider: str
 ) -> Decision:
     evs = events(body, provider)
-    state = summarize(evs)
+    feats = features(evs, body)
     if cfg.route_mode in ("lite", "frontier"):
-        return Decision(cfg.route_mode, f"forced_{cfg.route_mode}", state)  # type: ignore[arg-type]
+        return Decision(cfg.route_mode, f"forced_{cfg.route_mode}", features=feats)  # type: ignore[arg-type]
     if request_chars(body) > cfg.lite_max_request_chars:
-        return Decision("frontier", "too_large_for_lite", state)
+        return Decision("frontier", "too_large_for_lite", features=feats)
     since = requests_since_failure(evs)
     if since is not None and since < cfg.stay_requests:
-        return Decision("frontier", f"recent_failure ({since} requests ago)", state)
+        return Decision("frontier", f"recent_failure ({since} requests ago)", features=feats)
+    # The router note would join the user's own message, and on Bedrock the next request then
+    # misses the cache written here; so a user turn goes to the frontier tier without a note.
+    user_turn = bool(evs) and evs[-1].kind == "user"
     if cfg.route_mode == "triage":
-        return Decision("frontier", "triage", state, triage=True)
+        if user_turn:
+            return Decision("frontier", "user_turn", features=feats)
+        return Decision("frontier", "triage", features=feats, triage=True)
     if cfg.route_mode == "random":
         coin: Tier = "lite" if random.random() < cfg.random_lite_share else "frontier"  # noqa: S311
-        return Decision(coin, "random", state)
-    p_easy, ms, err = await _judge(cfg, client, state)
-    if p_easy is None:
-        return Decision("frontier", "judge_error", state, judge_ms=ms, judge_error=err)
+        return Decision(coin, "random", features=feats)
+    p_easy, ms = _judge(feats)
     tier: Tier = "lite" if p_easy > cfg.easy_threshold else "frontier"
     # Hybrid: a confident judge sends the step to the lite tier; otherwise the frontier triages.
-    triage = tier == "frontier" and cfg.route_mode == "hybrid"
+    triage = tier == "frontier" and cfg.route_mode == "hybrid" and not user_turn
     return Decision(
         tier,
         "judge; triage" if triage else "judge",
-        state,
+        features=feats,
         p_easy=p_easy,
         judge_ms=ms,
         triage=triage,

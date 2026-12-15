@@ -3,18 +3,16 @@
 from __future__ import annotations
 
 import argparse
-import asyncio
 import json
 import logging
 import os
 import sys
 
-import httpx
 import uvicorn
 
-from .config import ConfigError, RouterConfig, resolve_judge
+from .config import ConfigError, RouterConfig
 from .proxy import create_app
-from .router import ask_judge
+from .router import WEIGHTS
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -34,10 +32,6 @@ def main(argv: list[str] | None = None) -> None:
     proxy.add_argument(
         "--no-headroom-middleware", action="store_true", help="Do not load Headroom compression"
     )
-
-    judge = sub.add_parser("judge", help="Ask the judge about one step and print its answer")
-    judge.add_argument("last_message", help="Last message of the conversation")
-    judge.add_argument("--goal", default="", help="What the user asked for")
 
     rep = sub.add_parser("report", help="Summarise a turn log: actual cost vs frontier-only")
     rep.add_argument("path", metavar="PATH", help="Turn log file (THETARELAY_TURN_LOG)")
@@ -74,23 +68,9 @@ def main(argv: list[str] | None = None) -> None:
     if getattr(args, "preset", None):
         os.environ["THETARELAY_PRESET"] = args.preset
     try:
-        cfg = resolve_judge(RouterConfig.from_env())
+        cfg = RouterConfig.from_env()
     except ConfigError as e:
         sys.exit(f"thetarelay: {e}")
-
-    if args.command == "judge":
-        state = {"goal": args.goal, "recent_steps": "", "last_message": args.last_message}
-
-        async def run() -> float:
-            async with httpx.AsyncClient() as client:
-                return await ask_judge(cfg, client, state)
-
-        p_easy = asyncio.run(run())
-        tier = "lite" if p_easy > cfg.easy_threshold else "frontier"
-        print(
-            json.dumps({"p_easy": round(p_easy, 4), "threshold": cfg.easy_threshold, "tier": tier})
-        )
-        return
 
     if args.host:
         cfg.host = args.host
@@ -110,11 +90,7 @@ def main(argv: list[str] | None = None) -> None:
         else ""
     )
     judge_line = (
-        "none (triage)"
-        if cfg.judge_source == "none" and cfg.route_mode == "triage"
-        else "none"
-        if cfg.judge_source == "none"
-        else f"{cfg.judge_model} at {cfg.judge_url} [{cfg.judge_source}] "
+        f"built-in (logistic, {len(WEIGHTS['features'])} features) "
         f"(lite if P(easy) > {cfg.easy_threshold})"
     )
     print(

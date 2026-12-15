@@ -539,7 +539,6 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             "config": {
                 "lite_model": cfg.lite_model,
                 "frontier_model": cfg.frontier_model,
-                "judge_model": cfg.judge_model,
                 "easy_threshold": cfg.easy_threshold,
                 "stay_requests": cfg.stay_requests,
             },
@@ -567,8 +566,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             "p_easy": decision.p_easy,
             "threshold": cfg.easy_threshold,
             "judge_ms": decision.judge_ms,
-            "judge_error": decision.judge_error,
-            "judge_state": decision.judge_state,
+            "features": decision.features,
             "cached_tokens": None,
             "cache_write_tokens": None,
         }

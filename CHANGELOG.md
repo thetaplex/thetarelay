@@ -10,14 +10,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - `--preset anthropic` (`THETARELAY_PRESET`): use the Anthropic API for both tiers with `claude-opus-5-5` and `claude-haiku-5-5`; the lite key comes from `ANTHROPIC_API_KEY`. The start-up banner shows the preset.
 - `thetarelay report` starts with a one-sentence savings headline, also in `--json` as `headline`.
-- Automatic judge choice at start-up: `THETARELAY_JUDGE_URL` if set, else Ollama with `tev1`, else the OpenRouter judge (`typesafe/jev-1.14`) when a tier uses OpenRouter and a key is available. With none, ThetaRelay warns and switches `hybrid` to `triage` (OpenAI frontier models: `frontier`) unless `THETARELAY_ROUTE_MODE` is set. Ollama is no longer required. The start-up banner shows the judge source.
 - Native Amazon Bedrock Runtime support on either or both tiers (`https://bedrock-runtime.<region>.amazonaws.com`), so users can mix a Bedrock frontier tier with a local Ollama lite tier. Authenticates with explicit tier keys, `AWS_BEARER_TOKEN_BEDROCK`, AWS environment variables (stdlib SigV4), or the AWS credential chain via the optional `thetarelay[bedrock]` extra (`botocore`). Supports `/v1/messages` to Claude (`InvokeModel` / `InvokeModelWithResponseStream` with block-level prompt caching), `/v1/chat/completions` to OpenAI Bedrock models (`/openai/v1/chat/completions`), and `Converse` / `ConverseStream` for all other Bedrock combinations.
 - Bedrock OpenAI frontier model IDs (`openai.*`, `*.openai.*`) now also default `THETARELAY_ROUTE_MODE` to `judge`.
 - `THETARELAY_ESCALATE_ON_STOP` now confirms a stop instead of always discarding it: the frontier model gets the request with a router note and answers `<EASY/>` if the lite reply was only the final wrap-up (the lite reply is sent), or does the next step itself. The turn log gains `stop_verdict`, `stop_check_cost_usd`, `stop_check_cached_tokens` and `stop_check_cache_write_tokens`; `thetarelay report` counts the check cost.
 
+- The turn log gains `features`: numbers that describe the agent state on every request (counts of reads, runs and writes, unverified edits, failed runs and more). It holds no paths or text. Use it to train a router offline.
+
 ### Changed
 
+- The built-in judge is the default: a logistic regression on numeric features of the conversation, run in the proxy. Ollama is no longer needed.
 - Tiers on `api.anthropic.com` send their key as `x-api-key` and always carry `anthropic-version`.
+
+### Removed
+
+- The external judge: `THETARELAY_JUDGE_URL`, `THETARELAY_JUDGE_MODEL`, `THETARELAY_JUDGE_API_KEY`, `THETARELAY_JUDGE_TIMEOUT` and the `thetarelay judge` command. The built-in judge is the only judge. The turn log no longer has `judge_error` or `judge_state`, and the `judge_error` routing reason is gone.
+
+### Fixed
+
+- `triage` and `hybrid` modes no longer triage a request that ends with the user's own message; it goes to the frontier tier without a router note (reason `user_turn` in `triage` mode). On Bedrock, the note joined to the user's message made the next request miss the prompt cache, so the second step of every task paid to write the whole prompt again.
 
 ## [0.2.0] - 2026-11-12
 

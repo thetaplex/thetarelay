@@ -4,7 +4,7 @@ ThetaRelay sends each request of a coding agent to one of two tiers:
 
 | Tier | Default model | Served by |
 |---|---|---|
-| Lite (easy) | `anthropic/claude-haiku-5.5` | Ollama on your computer, or a hosted provider such as OpenRouter |
+| Lite (easy) | `anthropic/claude-haiku-5.5` | A hosted provider such as OpenRouter, or Ollama on your computer |
 | Frontier (hard) | `anthropic/claude-opus-5.5` | OpenRouter |
 
 One model writes the full response. ThetaRelay never mixes the output of two models in one
@@ -23,7 +23,7 @@ the tier.
    is a [failure](#failed-steps), the request goes to the frontier tier. A failure usually
    means debugging, which is hard. The default is 0, so this rule is off and the judge decides;
    the judge still sees failed steps in its summary.
-3. **Judge.** ThetaRelay asks the judge model one question: can a small, fast model do the next
+3. **Judge.** ThetaRelay asks the judge one question: can a small, fast model do the next
    step? If the judge gives a probability of "easy" above `THETARELAY_EASY_THRESHOLD`, the
    request goes to the lite tier.
 4. **Triage.** Otherwise the request goes to the frontier model with a short note after the
@@ -92,14 +92,13 @@ A search (`grep`, `rg`) that ends with exit code 1 found no match, which is not 
 
 ## What the judge reads
 
-The judge (`tev1` on Ollama by default) reads at most 2048 tokens. It cannot read the
-conversation. ThetaRelay gives it a summary that it makes from the request, without a model:
-
-- `goal`: the latest message from the user, without agent reminders, at most 300 characters.
-- `recent_steps`: one line for each of the last 12 steps (user message, assistant text, tool
-  call, tool result). A failed tool result shows the line with the failure.
-- `last_message`: the end of the last message, at most 800 characters.
-- `failed_results`: the number of failed tool results in the conversation.
+The built-in judge is a logistic regression that runs inside the proxy, in well under a
+millisecond. It does not read text. It scores numbers that ThetaRelay counts in the
+conversation: tool calls by kind (read, run, write), writes since the last test run, whether
+the last edit is unverified, failed results, the size of the last write, and the size of the
+request. These numbers are in the `features` field of the [turn log](../reference/http-api.md#turn-log).
+It was trained on the frontier model's own triage decisions on SWE-bench tasks, so P(easy) is
+the estimated probability that the frontier model would call the step easy.
 
 Agents send the full conversation with each request. So ThetaRelay keeps no state between
 requests, and a restart does not change any decision.
@@ -131,24 +130,9 @@ would have done. For that share of the requests that go to the frontier tier (an
 also sends the same request to the lite server, with the lite body and key. The agent never sees the lite
 reply. ThetaRelay logs the tool calls of both replies and whether they agree (`shadow` in the
 [turn log](../reference/http-api.md#turn-log)). The judge is also asked in every route mode, and its answer is
-logged, so you can compare it with the lite reply. That adds the judge's latency (up to
-`THETARELAY_JUDGE_TIMEOUT`) to every request. Shadows come mainly in `frontier` and `judge` modes: in `hybrid`
+logged, so you can compare it with the lite reply. Shadows come mainly in `frontier` and `judge` modes: in `hybrid`
 mode almost every frontier request is triaged.
 
 Each shadow is one more request to the lite server. A local server gets more load. A hosted lite tier costs money
 for every shadow; the turn log records it as `shadow.cost_usd`. The default is 0.0 (off).
 
-## Measured judge accuracy
-
-On 59 coding-agent steps written and labelled by hand (30 easy, 29 hard), at a threshold of
-0.7 (2026-11-02):
-
-| Judge | Hard steps sent to lite | Easy steps sent to lite |
-|---|---|---|
-| `tev1` (4B) | 0 of 29 | 29 of 30 |
-| `tev1:0.8b` | 0 of 29 | 15 of 30 |
-| `typesafe/jev-1.14` (OpenRouter) | 0 of 29 | 29 of 30 |
-
-These steps are clearly easy or clearly hard. Real agent steps are less clear. This result
-does not show that the lite model does the easy steps correctly. Use the turn log to examine
-real sessions.

@@ -16,8 +16,7 @@ REASON = "OpenAI frontier models do not hand steps to the lite tier, so the tria
 def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("THETARELAY_ROUTE_MODE", raising=False)
     monkeypatch.delenv("THETARELAY_FRONTIER_MODEL", raising=False)
-    # A set judge URL skips judge discovery, so the result does not depend on a local Ollama.
-    monkeypatch.setenv("THETARELAY_JUDGE_URL", "http://judge.test/v1/systemone")
+    # The built-in judge is the default; a stray judge URL in the shell must not change that.
 
 
 @pytest.mark.parametrize(
@@ -72,3 +71,9 @@ def test_startup_plain_default(
     monkeypatch.setenv("THETARELAY_FRONTIER_MODEL", "anthropic/claude-opus-5.5")
     err = _startup(monkeypatch, capsys)
     assert "route mode: hybrid\n" in err
+
+
+def test_startup_names_the_built_in_judge(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert "judge:    built-in (logistic," in _startup(monkeypatch, capsys)

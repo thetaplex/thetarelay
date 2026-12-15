@@ -15,12 +15,10 @@ SWE-bench Verified, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bed
 | Setup | Resolved | Cost per task |
 |---|---|---|
 | Opus only | 48/60 | $0.172 |
-| ThetaRelay | 45/60 | $0.132 (-23%) |
+| ThetaRelay | 44/60 | $0.131 (-23%) |
 | Haiku only | 39/60 | $0.006 |
 
-The cost saving is significant. The difference in resolved tasks from Opus only is not.
-A control run that sent steps to Haiku at random, with the same safety checks, did as well as
-the judge: on this benchmark the judge's choices did not add to the saving. See
+The cost saving is significant. The difference in resolved tasks from Opus only is not. See
 [Benchmarks](docs/reference/benchmarks.md).
 
 ## Quickstart
@@ -62,8 +60,8 @@ Other setups: [OpenRouter](docs/how-to/use-openrouter.md),
 
 Most requests in a coding-agent session are routine: read a file, search, list, run the tests.
 A frontier model is expensive for these steps. ThetaRelay sends them to a cheap lite model and
-keeps the frontier model for debugging, planning and difficult edits. A small judge model
-decides which is which. Without a judge, the frontier model decides. The agent sees one model:
+keeps the frontier model for debugging, planning and difficult edits. A small built-in
+judge decides which is which. It runs inside the proxy and needs no model server. The agent sees one model:
 each response comes from one model, unchanged.
 
 ThetaRelay works with agents that use the Anthropic Messages API or the OpenAI Chat Completions
@@ -79,8 +77,7 @@ prompts lose it.
 ## Install
 
 Prerequisites: Python 3.13 or later, [uv](https://docs.astral.sh/uv/getting-started/installation/),
-and [just](https://just.systems/man/en/packages.html) for a source checkout. Optional:
-[Ollama](https://ollama.com/download) 0.35 or later, for a local judge.
+and [just](https://just.systems/man/en/packages.html) for a source checkout.
 
 ```sh
 uv tool install thetarelay
@@ -103,7 +100,6 @@ just setup
 | Print every routing decision | `thetarelay proxy --debug` |
 | Write a JSON line for each request | `THETARELAY_TURN_LOG=turns.jsonl thetarelay proxy` |
 | Show your savings (first line is a one-sentence headline) | `thetarelay report turns.jsonl` |
-| Ask the judge about one step | `thetarelay judge "[tool bash] FAILED test_dst"` |
 | Show request counts per tier | `curl http://127.0.0.1:8788/stats` |
 
 In a source checkout, use `just run` in place of `thetarelay`, for example `just run proxy`.

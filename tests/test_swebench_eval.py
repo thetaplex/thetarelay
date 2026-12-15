@@ -202,7 +202,7 @@ def test_build_report_per_task_and_paired_diffs() -> None:
         iid = f"demo__repo-{i}"
         for arm, cost, secs, lshare, resolved in (
             ("opus", 1.00, 100.0, 0.0, True),
-            ("opus-haiku", 0.50, 80.0, 0.5, True),
+            ("logistic-0.6", 0.50, 80.0, 0.5, True),
             ("haiku", 0.05, 50.0, 1.0, i == 1),
         ):
             tasks.append(
@@ -217,7 +217,7 @@ def test_build_report_per_task_and_paired_diffs() -> None:
                     "frontier_requests": int(10 * (1 - lshare)),
                     "lite_share": lshare,
                     "cost_usd": cost,
-                    "mean_judge_ms": 200.0 if arm == "opus-haiku" else None,
+                    "mean_judge_ms": 200.0 if arm == "logistic-0.6" else None,
                     "tokens": {
                         "frontier": {
                             "input_uncached": 1000,
@@ -242,24 +242,20 @@ def test_build_report_per_task_and_paired_diffs() -> None:
     assert "`demo__repo-3`" in md
     assert "3/3 (100.0%" in md
     assert "1/3 (33.3%" in md
-    assert "`opus-haiku` vs `opus`" in md
+    assert "`logistic-0.6` vs `opus`" in md
     assert "-50.0%" in md
 
 
-def test_opus_haiku_t08_arm_and_four_arm_report() -> None:
-    assert run.ARMS["opus-haiku-t08"] == {
-        "THETARELAY_ROUTE_MODE": "hybrid",
-        "THETARELAY_EASY_THRESHOLD": "0.8",
-        "THETARELAY_LITE_GUARD": "irreversible",
-        "THETARELAY_ESCALATE_ON_STOP": "true",
-    }
+def test_logistic_arms_and_report_ignores_removed_arms() -> None:
+    assert run.ARMS["logistic-0.7"]["THETARELAY_EASY_THRESHOLD"] == "0.7"
+    assert not any("JUDGE" in k for env in run.ARMS.values() for k in env)
     tasks: list[dict[str, Any]] = []
     grades: dict[str, dict[str, Any]] = {}
     iid = "demo__repo-1"
     for arm, cost, secs, lshare, resolved in (
         ("opus", 1.00, 100.0, 0.0, True),
-        ("opus-haiku", 0.50, 80.0, 0.6, False),
-        ("opus-haiku-t08", 0.70, 85.0, 0.4, True),
+        ("opus-haiku", 0.50, 80.0, 0.6, False),  # removed arm: left in results/, ignored
+        ("logistic-0.7", 0.70, 85.0, 0.4, True),
         ("haiku", 0.05, 50.0, 1.0, False),
     ):
         tasks.append(
@@ -294,6 +290,6 @@ def test_opus_haiku_t08_arm_and_four_arm_report() -> None:
         grades[f"{arm}::{iid}"] = {"resolved": resolved, "graded": True}
 
     md = run.build_report(tasks, grades)
-    assert "`opus-haiku-t08` vs `opus`" in md
-    assert "`opus-haiku-t08` vs `haiku`" in md
-    assert "`opus-haiku-t08` vs `opus-haiku`" in md
+    assert "`logistic-0.7` vs `opus`" in md
+    assert "`logistic-0.7` vs `haiku`" in md
+    assert "opus-haiku" not in md

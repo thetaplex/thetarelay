@@ -157,7 +157,6 @@ def test_price_lookup_failure_is_na_with_reason(tmp_path: Path) -> None:
 def test_json_output_via_cli(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("THETARELAY_JUDGE_URL", raising=False)  # report needs no proxy settings
     path = write(tmp_path, [line(inp=1_000_000, out=10_000, cost=0.01)])
     main(["report", str(path), "--offline", "--price-input", "5", "--price-output", "25", "--json"])
     out = json.loads(capsys.readouterr().out)

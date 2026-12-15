@@ -31,8 +31,7 @@ Send one request. The proxy terminal prints one line for each request:
 [thetarelay] conv 33723461a51d msg 1  P(easy)=0.99  judge → lite (claude-haiku-5-5)  status 200  1689 ms
 ```
 
-Without a judge, the lines show `triage` in place of `judge`. A line with `→ lite` or
-`→ frontier` shows that routing works.
+A line with `→ lite` or `→ frontier` shows that routing works.
 
 ## See your savings
 

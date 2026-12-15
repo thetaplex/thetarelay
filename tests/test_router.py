@@ -1,4 +1,4 @@
-"""Routing decisions, the judge summary, and the proxy end to end against mock upstreams."""
+"""Routing decisions, and the proxy end to end against mock upstreams."""
 
 from __future__ import annotations
 
@@ -14,12 +14,13 @@ from typing import Any
 import httpx
 import pytest
 
+from thetarelay import router
 from thetarelay.config import RouterConfig
 from thetarelay.proxy import STOP_NOTE, StreamUsage, _guard, create_app
 from thetarelay.router import (
     events,
+    features,
     requests_since_failure,
-    summarize,
 )
 
 ANTH_FAIL = {
@@ -45,12 +46,10 @@ ANTH_FAIL = {
 }
 
 
-def test_summary_and_failure_tracking_for_both_formats() -> None:
+def test_event_and_failure_tracking_for_both_formats() -> None:
     evs = events(ANTH_FAIL, "anthropic")
-    state = summarize(evs)
-    assert state["goal"] == "Fix the date test"  # harness reminders removed
-    assert "result FAILED: FAILED tests/test_dates.py::test_dst" in state["recent_steps"]
-    assert state["failed_results"] == 1
+    assert next(e.text for e in evs if e.kind == "user") == "Fix the date test"  # reminders removed
+    assert sum(e.failed for e in evs) == 1
     assert requests_since_failure(evs) == 0
 
     oai = {
@@ -69,13 +68,17 @@ def test_summary_and_failure_tracking_for_both_formats() -> None:
     assert requests_since_failure(oai_evs) is None
 
 
+@pytest.fixture(autouse=True)
+def _restore_judge(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(router, "logistic_p_easy", router.logistic_p_easy)  # undo _app's fake
+
+
 def _app(
     tmp_path: Path, p_easy: float | None, **overrides: Any
 ) -> tuple[Any, list[tuple[str, dict[str, Any], dict[str, str]]]]:
     cfg = RouterConfig(
         lite_base_url="http://local.test",
         frontier_base_url="http://frontier.test/api",
-        judge_url="http://judge.test/v1/systemone",
         frontier_api_key="sk-frontier",
         enable_headroom_middleware=False,
         **{
@@ -89,14 +92,16 @@ def _app(
     app = create_app(cfg)
     calls: list[tuple[str, dict[str, Any], dict[str, str]]] = []
 
+    def fake_judge(feats: dict[str, float]) -> float:
+        assert p_easy is not None, "judge must not run"
+        calls.append(("http://judge.test", {}, {}))  # tests assert whether the judge ran
+        return p_easy
+
+    router.logistic_p_easy = fake_judge
+
     async def handler(request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
         calls.append((str(request.url), body, dict(request.headers)))
-        if "judge.test" in str(request.url):
-            if p_easy is None:
-                return httpx.Response(500)
-            probs = {"easy": p_easy, "hard": 1 - p_easy}
-            return httpx.Response(200, json={"answers": {"route": {"probabilities": probs}}})
         usage = {"input_tokens": 10, "cache_read_input_tokens": 8, "output_tokens": 2, "cost": 0.01}
         return httpx.Response(
             200, json={"content": [{"type": "text", "text": "ok"}], "usage": usage}
@@ -117,6 +122,23 @@ async def _post(app: Any, body: dict[str, Any]) -> httpx.Response:
 
 EASY = {"model": "claude-x", "max_tokens": 10, "messages": [{"role": "user", "content": "ls"}]}
 MARK = {"type": "ephemeral"}
+# The agent's next step after a tool result: triage applies (a bare user turn skips it).
+AFTER_TOOL = {
+    **EASY,
+    "messages": [
+        {"role": "user", "content": "ls"},
+        {
+            "role": "assistant",
+            "content": [
+                {"type": "tool_use", "id": "t1", "name": "bash", "input": {"command": "ls"}}
+            ],
+        },
+        {
+            "role": "user",
+            "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "a.py"}],
+        },
+    ],
+}
 
 
 @pytest.mark.asyncio
@@ -159,9 +181,7 @@ async def test_recent_failure_skips_the_judge(tmp_path: Path) -> None:
 
 
 @pytest.mark.asyncio
-async def test_judge_error_and_large_requests_go_to_frontier(tmp_path: Path) -> None:
-    app, _ = _app(tmp_path, None)
-    assert (await _post(app, EASY)).headers["x-thetarelay-reason"] == "judge_error"
+async def test_large_requests_go_to_frontier(tmp_path: Path) -> None:
     app, calls = _app(tmp_path, 0.99, lite_max_request_chars=10)
     assert (await _post(app, EASY)).headers["x-thetarelay-reason"] == "too_large_for_lite"
     assert not any("judge.test" in c[0] for c in calls)
@@ -173,10 +193,6 @@ async def test_local_server_down_falls_back_to_frontier(tmp_path: Path) -> None:
 
     async def handler(request: httpx.Request) -> httpx.Response:
         calls.append((str(request.url), json.loads(request.content), dict(request.headers)))
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         if "local.test" in str(request.url):
             raise httpx.ConnectError("down")
         return httpx.Response(200, json={"content": []})
@@ -197,7 +213,7 @@ async def test_turn_log_and_stats_record_each_decision(tmp_path: Path) -> None:
     assert line["reason"] == "judge"
     assert line["frontier_model"]
     assert line["p_easy"] == 0.9
-    assert line["judge_state"]["last_message"] == "[user] ls"
+    assert line["features"]["n_events"] == 1
     assert line["cached_tokens"] == 8
     assert line["cost_usd"] == 0.01
     assert "sk-" not in (tmp_path / "turns.jsonl").read_text()
@@ -213,10 +229,6 @@ async def test_streaming_is_relayed_and_logged(tmp_path: Path) -> None:
     sse = b"event: message_stop\ndata: {}\n\n"
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         return httpx.Response(200, content=sse, headers={"content-type": "text/event-stream"})
 
     app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -255,10 +267,6 @@ async def test_streaming_logs_usage_and_cost(tmp_path: Path) -> None:
     )
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.2}}}}
-            )
         return httpx.Response(200, content=sse, headers={"content-type": "text/event-stream"})
 
     app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -309,10 +317,6 @@ async def test_local_reply_without_tool_call_is_escalated(tmp_path: Path) -> Non
 
     async def handler(request: httpx.Request) -> httpx.Response:
         calls.append((str(request.url), {}, {}))
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         body = replies["lite"] if "local.test" in str(request.url) else b"data: frontier\n\n"
         return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
 
@@ -335,10 +339,6 @@ async def test_local_finish_after_passing_tests_goes_to_frontier(tmp_path: Path)
     text = b'data: {"choices":[{"delta":{"content":"All tests pass."},"finish_reason":"stop"}]}\n\n'
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         body = text if "local.test" in str(request.url) else b"data: frontier\n\n"
         return httpx.Response(200, content=body, headers={"content-type": "text/event-stream"})
 
@@ -371,10 +371,6 @@ async def test_silent_lite_model_falls_back_with_short_timeout(tmp_path: Path) -
     seen: dict[str, Any] = {}
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         if "local.test" in str(request.url):
             seen["lite"] = request.extensions["timeout"]
             raise httpx.ReadTimeout("silent", request=request)
@@ -440,10 +436,6 @@ async def test_unrecoverable_upstream_transport_error_returns_502(tmp_path: Path
     app, _ = _app(tmp_path, 0.1)
 
     async def down(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.1}}}}
-            )
         raise httpx.ConnectError("frontier unreachable")
 
     app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(down))
@@ -633,9 +625,6 @@ async def test_hybrid_confident_judge_goes_lite_else_frontier_triages(tmp_path: 
             request: httpx.Request, calls: list[Any] = calls, p_easy: float = p_easy
         ) -> httpx.Response:
             calls.append((str(request.url), json.loads(request.content), dict(request.headers)))
-            if "judge.test" in str(request.url):
-                probs = {"easy": p_easy, "hard": 1 - p_easy}
-                return httpx.Response(200, json={"answers": {"route": {"probabilities": probs}}})
             if "frontier.test" in str(request.url):
                 return httpx.Response(200, json=OAI_EASY)
             return httpx.Response(200, json={"choices": [{"message": {"content": "lite"}}]})
@@ -742,7 +731,47 @@ def test_unlinked_result_is_irreversible(build: Any, provider: str) -> None:
     (res,) = [e for e in events(build(calls, ["zzz"]), provider) if e.kind == "result"]
     assert (res.group, res.command) == ("irreversible", None)
     other = [e for e in events(build(calls, []), provider) if e.kind == "call"]
-    assert (other[0].group, other[0].command) == (None, None)
+    assert (other[0].group, other[0].command) == ("read", None)
+
+
+@pytest.mark.parametrize(("build", "provider"), [(_anth, "anthropic"), (_oai, "openai")])
+def test_features_unverified_edit_after_failed_run(build: Any, provider: str) -> None:
+    calls = [
+        ("a", "write", {"path": "a.py", "content": "xx"}),
+        ("b", "bash", {"command": "pytest"}),
+        ("c", "edit", {"file_path": "b.py", "new": "yyyy"}),
+    ]
+    body = build(calls, ["a", "b", "c"])
+    for m in body["messages"]:
+        for r in m["content"] if isinstance(m["content"], list) else [m]:
+            if r.get("tool_use_id") == "b" or r.get("tool_call_id") == "b":
+                r["content"] = "FAILED x"
+    f = features(events(body, provider), body)
+    assert f["n_write"] == 2
+    assert f["n_run"] == 1
+    assert f["unverified_edit"] == 1
+    assert f["last_run_failed"] == 1
+    assert f["files_written"] == 2
+    assert f["writes_since_run"] == 1
+    assert f["last_call_group"] == 2
+    assert f["failed_results"] == 1
+    assert all(isinstance(v, int | float) for v in f.values())
+
+
+def test_features_survive_malformed_args() -> None:
+    body = {
+        "messages": [
+            {
+                "role": "assistant",
+                "content": None,
+                "tool_calls": [{"id": "x", "function": {"name": "write", "arguments": "{oops"}}],
+            }
+        ]
+    }
+    f = features(events(body, "openai"), body)
+    assert f["files_written"] == 0
+    assert f["n_irreversible"] == 1  # unreadable args are irreversible, not a write
+    assert features([], {})["last_kind"] == -1
 
 
 def _result(
@@ -766,14 +795,14 @@ def _sh(command: str, output: str, provider: str = "anthropic") -> Any:
 def test_error_flag_is_a_failure_even_for_reads() -> None:
     res = _result("read", {"path": "a.py"}, "no such file", is_error=True)
     assert res.failed
-    assert "result FAILED: no such file" in summarize([res])["recent_steps"]
+    assert "no such file" in (res.failure or "")
 
 
 @pytest.mark.parametrize("provider", ["anthropic", "openai"])
 def test_pi_exit_status_without_a_keyword_is_a_failure(provider: str) -> None:
     res = _sh("make build", "building\nCommand exited with code 2", provider)
     assert res.failed
-    assert "result FAILED: Command exited with code 2" in summarize([res])["recent_steps"]
+    assert "Command exited with code 2" in (res.failure or "")
 
 
 @pytest.mark.parametrize(
@@ -787,7 +816,7 @@ def test_exit_status_zero_is_success(output: str) -> None:
 def test_other_exit_status_formats(line: str) -> None:
     res = _sh("make build", f"compiling\n{line}")
     assert res.failed
-    assert f"result FAILED: {line}" in summarize([res])["recent_steps"]
+    assert f"{line}" in (res.failure or "")
 
 
 def test_passing_test_summary_beats_error_text() -> None:
@@ -795,10 +824,10 @@ def test_passing_test_summary_beats_error_text() -> None:
     assert not _sh("pytest", out).failed
 
 
-def test_failing_test_summary_is_shown_to_the_judge() -> None:
+def test_failing_test_summary_is_is_a_failure() -> None:
     res = _sh("pytest", "collected 44 items\n==== 3 failed, 41 passed in 2.1s ====")
     assert res.failed
-    assert "result FAILED: 3 failed, 41 passed in 2.1s" in summarize([res])["recent_steps"]
+    assert "3 failed, 41 passed in 2.1s" in (res.failure or "")
 
 
 @pytest.mark.parametrize(
@@ -821,14 +850,13 @@ def test_test_runner_summaries(output: str, failed: bool) -> None:
 def test_run_step_without_structured_signal_falls_back_to_keywords() -> None:
     res = _sh("python app.py", 'Traceback (most recent call last):\n  File "app.py"')
     assert res.failed
-    assert "result FAILED: Traceback (most recent call last):" in summarize([res])["recent_steps"]
+    assert "Traceback (most recent call last):" in (res.failure or "")
 
 
 def test_reading_a_file_that_mentions_errors_is_not_a_failure() -> None:
     src = 'try:\n    run()\nexcept Exception as e:\n    raise ValueError("Error: bad")'
     res = _result("read", {"path": "a.py"}, src)
     assert not res.failed
-    assert "result ok" in summarize([res])["recent_steps"]
 
 
 def test_read_only_shell_command_output_is_not_a_failure() -> None:
@@ -901,7 +929,7 @@ def test_signals_inside_a_line_do_not_mask_a_failure(output: str) -> None:
 
 def test_failing_pytest_summary_without_timing_is_a_failure() -> None:
     res = _sh("uv run pytest", "Error: expected\n3 failed, 41 passed")
-    assert "result FAILED: 3 failed, 41 passed" in summarize([res])["recent_steps"]
+    assert "3 failed, 41 passed" in (res.failure or "")
 
 
 def test_unittest_ok_after_ran_line_passes() -> None:
@@ -953,10 +981,6 @@ async def test_log_cache_write_tokens_anthropic(tmp_path: Path, stream: bool) ->
     app, _ = _app(tmp_path, 0.0)
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.0, "hard": 1.0}}}}
-            )
         if stream:
             return httpx.Response(
                 200,
@@ -1002,7 +1026,7 @@ async def test_log_triage_cache_usage_on_handed_back_request(tmp_path: Path) -> 
     usage = {"cost": 0.001, "cache_read_input_tokens": 500, "cache_creation_input_tokens": 700}
     reply = {"content": [{"type": "text", "text": "<EASY/>"}], "usage": usage}
     app, _ = _triage_app(tmp_path, json.dumps(reply).encode())
-    await _post(app, {**EASY, "messages": [{"role": "user", "content": "ls"}]})
+    await _post(app, AFTER_TOOL)
     line = _last_line(tmp_path)
     assert line["triage_verdict"] == "easy"
     assert line["triage_cached_tokens"] == 500
@@ -1013,15 +1037,7 @@ async def test_log_triage_cache_usage_on_handed_back_request(tmp_path: Path) -> 
 async def test_log_cache_fields_null_on_error_reply(tmp_path: Path) -> None:
     app, _ = _app(tmp_path, 0.0)
     app.state.http_client = httpx.AsyncClient(
-        transport=httpx.MockTransport(
-            lambda r: (
-                httpx.Response(
-                    200, json={"answers": {"route": {"probabilities": {"easy": 0.0, "hard": 1.0}}}}
-                )
-                if "judge.test" in str(r.url)
-                else httpx.Response(429, json={"error": "slow down"})
-            )
-        )
+        transport=httpx.MockTransport(lambda r: httpx.Response(429, json={"error": "slow down"}))
     )
     await _post(app, EASY)
     line = _last_line(tmp_path)
@@ -1048,15 +1064,12 @@ def _reply_app(
     reply: bytes,
     content_type: str = "application/json",
     status: int = 200,
-    p_easy: float | None = 0.9,
+    p_easy: float = 0.9,
     **overrides: Any,
 ) -> Any:
     app, _ = _app(tmp_path, p_easy, **overrides)
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            probs = {"easy": p_easy, "hard": 1 - (p_easy or 0)}
-            return httpx.Response(200, json={"answers": {"route": {"probabilities": probs}}})
         return httpx.Response(status, content=reply, headers={"content-type": content_type})
 
     app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
@@ -1127,7 +1140,7 @@ async def test_step_groups_streamed_frontier_git_push(tmp_path: Path) -> None:
         {"choices": [{"delta": {}, "finish_reason": "tool_calls"}]},
     ]
     sse = _sse(*chunks)
-    app = _reply_app(tmp_path, sse, "text/event-stream", p_easy=None)
+    app = _reply_app(tmp_path, sse, "text/event-stream", p_easy=0.0)
     async with (
         httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://relay"
@@ -1145,10 +1158,6 @@ async def test_step_groups_follow_the_frontier_reply_after_escalation(tmp_path: 
     frontier = _tool_use(("read", {"file_path": "a"}))
 
     async def handler(request: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(request.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         if "local.test" in str(request.url):
             return httpx.Response(200, json={"content": [{"type": "text", "text": "done"}]})
         return httpx.Response(200, content=frontier)
@@ -1193,7 +1202,7 @@ def _push_chunks() -> list[bytes]:
 
 @pytest.mark.asyncio
 async def test_cut_stream_logs_irreversible_and_stream_cut(tmp_path: Path) -> None:
-    app, _ = _app(tmp_path, None)
+    app, _ = _app(tmp_path, 0.0)
 
     async def cut() -> Any:
         for c in _push_chunks():
@@ -1213,7 +1222,7 @@ async def test_cut_stream_logs_irreversible_and_stream_cut(tmp_path: Path) -> No
 
 @pytest.mark.asyncio
 async def test_cut_stream_with_unreadable_call_is_irreversible(tmp_path: Path) -> None:
-    app, _ = _app(tmp_path, None)
+    app, _ = _app(tmp_path, 0.0)
 
     async def cut() -> Any:
         yield _push_chunks()[0]
@@ -1230,7 +1239,7 @@ async def test_cut_stream_with_unreadable_call_is_irreversible(tmp_path: Path) -
 
 @pytest.mark.asyncio
 async def test_cut_stream_before_any_tool_call_has_no_step_groups(tmp_path: Path) -> None:
-    app, _ = _app(tmp_path, None)
+    app, _ = _app(tmp_path, 0.0)
     text = {"choices": [{"delta": {"content": "Let me look"}}]}
 
     async def cut() -> Any:
@@ -1371,10 +1380,6 @@ def _guard_app(
     async def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         calls.append((url, json.loads(request.content), dict(request.headers)))
-        if "judge.test" in url:
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         content = lite if "local.test" in url else FRONTIER
         return httpx.Response(200, content=content, headers={"content-type": "text/event-stream"})
 
@@ -1604,7 +1609,7 @@ async def test_judge_skipped_without_shadow_share(tmp_path: Path) -> None:
         ({"route_mode": "frontier"}, EASY, "frontier", "forced_frontier"),
         ({"route_mode": "lite"}, EASY, "lite", "forced_lite"),
         ({"route_mode": "random", "random_lite_share": 1.0}, EASY, "lite", "random"),
-        ({"route_mode": "triage"}, EASY, "frontier", "triage"),
+        ({"route_mode": "triage"}, AFTER_TOOL, "frontier", "triage"),
         ({"lite_max_request_chars": 10}, EASY, "frontier", "too_large_for_lite"),
         (
             {"stay_requests": 6},
@@ -1635,19 +1640,6 @@ async def test_judge_asked_in_every_mode_with_shadow_share(
     assert line["judge_ms"] is not None
 
 
-@pytest.mark.asyncio
-async def test_judge_error_in_frontier_mode_is_recorded(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    _coin(monkeypatch, 0.99)
-    app, _ = _app(tmp_path, None, route_mode="frontier", shadow_share=0.1)
-    resp = await _post(app, EASY)
-    assert resp.headers["x-thetarelay-reason"] == "forced_frontier"
-    line = _lines(tmp_path)[0]
-    assert line["judge_error"]
-    assert line["p_easy"] is None
-
-
 # Shadow requests: a frontier step also sent to the lite tier, logged on the same line.
 
 
@@ -1676,9 +1668,6 @@ def _shadow_app(
     async def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         calls.append((url, json.loads(request.content), dict(request.headers)))
-        if "judge.test" in url:
-            probs = {"easy": p_easy, "hard": 1 - p_easy}
-            return httpx.Response(200, json={"answers": {"route": {"probabilities": probs}}})
         if url.startswith(LITE_PATH):
             if gate:
                 await gate.wait()
@@ -2064,7 +2053,7 @@ async def test_shadow_not_sent_for_triaged_requests(
 ) -> None:
     _coin(monkeypatch, 0.0)
     app, calls = _shadow_app(tmp_path, route_mode="triage")
-    await _post(app, EASY)
+    await _post(app, AFTER_TOOL)
     assert not _lite_calls(calls)
     line = _lines(tmp_path)[0]
     assert line["triage_verdict"] == "did_step"
@@ -2150,10 +2139,6 @@ def _stop_app(tmp_path: Path, lite: bytes, frontier: bytes) -> tuple[Any, list[A
     async def handler(request: httpx.Request) -> httpx.Response:
         url = str(request.url)
         calls.append((url, json.loads(request.content), dict(request.headers)))
-        if "judge.test" in url:
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.9}}}}
-            )
         content = lite if "local.test" in url else frontier
         return httpx.Response(200, content=content, headers={"content-type": "text/event-stream"})
 
@@ -2208,3 +2193,14 @@ async def test_stop_check_continued_sends_the_frontier_reply(
     assert sent["tools"] == body["tools"]
     assert "cache_control" not in sent  # the marker sits on the last real message instead
     assert sent["messages"][0]["content"][0]["cache_control"] == {"type": "ephemeral"}
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["triage", "hybrid"])
+async def test_user_turn_goes_to_frontier_without_a_note(tmp_path: Path, mode: str) -> None:
+    # A note joined to the user's own message breaks the Bedrock cache for the next request.
+    app, calls = _app(tmp_path, 0.2, route_mode=mode)
+    resp = await _post(app, EASY)
+    assert resp.headers["x-thetarelay-tier"] == "frontier"
+    body = next(b for u, b, *_ in calls if "frontier.test" in u)
+    assert "Router note" not in json.dumps(body)

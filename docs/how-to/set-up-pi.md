@@ -15,23 +15,13 @@ easy steps to a local model and hard steps to a frontier model on OpenRouter.
 ## Prerequisites
 
 - macOS or Linux, with about 16 GB of free memory for the local models.
-- [Ollama](https://ollama.com/download)
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - [Node.js](https://nodejs.org/) 20 or later, with npm
 - [Homebrew](https://brew.sh/)
 - [Git](https://git-scm.com/)
 - An [OpenRouter](https://openrouter.ai/) account and API key
 
-## 1. Get the judge model
-
-1. Start Ollama.
-2. Download the judge model:
-
-   ```sh
-   ollama pull tev1
-   ```
-
-## 2. Install the tools
+## 1. Install the tools
 
 ```sh
 uv tool install "thetarelay[headroom] @ git+https://github.com/thetaplex/thetarelay"
@@ -39,7 +29,7 @@ npm install -g @earendil-works/pi-coding-agent
 brew install rtk openspec
 ```
 
-## 3. Start the proxy
+## 2. Start the proxy
 
 Do this step in its own terminal, and keep that terminal open while you use Pi.
 
@@ -51,7 +41,7 @@ THETARELAY_TURN_LOG=~/thetarelay-turns.jsonl thetarelay proxy --debug
 
 The proxy prints one line for each request: the model that got it and the reason.
 
-## 4. Connect Pi to the proxy
+## 3. Connect Pi to the proxy
 
 Add a `thetarelay` provider to `~/.pi/agent/models.json`. If the file does not exist, create
 it with this content. If it exists, add the `thetarelay` entry to `providers`.
@@ -74,13 +64,13 @@ model name, so `auto` has no effect.
 
 If `~/.pi/agent/settings.json` has an `enabledModels` list, add `"thetarelay/*"` to it.
 
-## 5. Add RTK
+## 4. Add RTK
 
 ```sh
 rtk init -g --agent pi
 ```
 
-## 6. Add the skills
+## 5. Add the skills
 
 1. Install Superpowers and Ponytail as Pi packages:
 
@@ -96,7 +86,7 @@ rtk init -g --agent pi
    git clone https://github.com/zarazhangrui/codebase-to-course ~/.pi/agent/skills/codebase-to-course
    ```
 
-## 7. Add OpenSpec to a project
+## 6. Add OpenSpec to a project
 
 Do this one time in each project:
 
@@ -105,7 +95,7 @@ cd <your-project>
 openspec init --tools pi
 ```
 
-## 8. Start Pi
+## 7. Start Pi
 
 In a second terminal, in your project:
 
@@ -133,10 +123,9 @@ OpenRouter cost.
 | Problem | Cause and fix |
 |---|---|
 | Most requests show `too_large_for_lite` | The request is longer than 400,000 characters. Skills, RTK and OpenSpec make the system prompt of Pi longer. Remove skills that you do not use, or see `THETARELAY_LITE_MAX_REQUEST_CHARS` in [Configuration](../reference/configuration.md). |
-| Requests show `judge_error` | Ollama does not run, or the `tev1` model is not downloaded. Do step 1 again. |
-| The proxy log shows `headroom-ai not installed` | Install again with the `[headroom]` extra, as in step 2. |
+| The proxy log shows `headroom-ai not installed` | Install again with the `[headroom]` extra, as in step 1. |
 | `cached_tokens` in the turn log stays near 0 for frontier requests | Headroom can change earlier messages, and then the frontier prompt cache does not match. Start the proxy with `--no-headroom-middleware` and compare. |
-| Pi cannot connect | The proxy does not run. Do step 3 again. |
+| Pi cannot connect | The proxy does not run. Do step 2 again. |
 
 ## See your savings
 

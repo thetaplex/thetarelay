@@ -16,7 +16,9 @@ flowchart TD
     size -->|"No"| stay{"Failed tool result in last STAY_REQUESTS requests? (default 0: off)"}
 
     stay -->|"Yes"| frontier
-    stay -->|"No"| is_triage{"ROUTE_MODE is triage?"}
+    stay -->|"No"| user_turn{"ROUTE_MODE is triage and last message is the user's own?"}
+    user_turn -->|"Yes (user_turn)"| frontier
+    user_turn -->|"No"| is_triage{"ROUTE_MODE is triage?"}
 
     is_triage -->|"Yes"| triage["Frontier server with router note after last message (triage)"]
     is_triage -->|"No"| is_random{"ROUTE_MODE is random?"}
@@ -26,9 +28,7 @@ flowchart TD
     coin -->|"No"| frontier
     is_random -->|"No (judge or hybrid)"| judge["Ask judge (modes judge and hybrid)"]
 
-    judge --> judge_ok{"Judge answers?"}
-    judge_ok -->|"No (error or no answer)"| frontier
-    judge_ok -->|"Yes"| threshold{"p_easy #gt; EASY_THRESHOLD?"}
+    judge --> threshold{"p_easy #gt; EASY_THRESHOLD? (hybrid: a user turn is never triaged)"}
     threshold -->|"Yes"| lite_send
     threshold -->|"No"| is_hybrid{"ROUTE_MODE is hybrid?"}
     is_hybrid -->|"Yes"| triage
@@ -89,7 +89,6 @@ For all settings and full details, see [Configuration](configuration.md).
 | Failed tool result within `STAY_REQUESTS` requests | `recent_failure (N requests ago)` |
 | `ROUTE_MODE` is `triage` (frontier answers or hands off to lite) | `triage` |
 | `ROUTE_MODE` is `random` (lite or frontier) | `random` |
-| Judge error or no answer | `judge_error` |
 | Judge picks lite (`p_easy > EASY_THRESHOLD`), or judge picks frontier in `judge` mode | `judge` |
 | Judge does not pick lite in `hybrid` mode and frontier triages (answers or hands off to lite) | `judge; triage` |
 

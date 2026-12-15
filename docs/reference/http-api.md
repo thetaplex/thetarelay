@@ -21,7 +21,7 @@ ThetaRelay forwards the request body without change, except:
 |---|---|
 | `x-thetarelay-tier` | `lite` or `frontier` |
 | `x-thetarelay-model` | Model that wrote the response |
-| `x-thetarelay-reason` | `judge`, `recent_failure (N requests ago)`, `too_large_for_lite` or `judge_error`. `; lite_failed`, `; lite_stopped` (the frontier model did not confirm the stop), `; lite_malformed`, `; lite_irreversible` or `; lite_wrote` is added if the lite tier failed, stopped without a tool call, or was discarded by the lite guard (see `THETARELAY_LITE_GUARD`), and the frontier tier answered. |
+| `x-thetarelay-reason` | `judge`, `user_turn` (triage mode, request ends with the user's own message: no router note), `recent_failure (N requests ago)` or `too_large_for_lite`. `; lite_failed`, `; lite_stopped` (the frontier model did not confirm the stop), `; lite_malformed`, `; lite_irreversible` or `; lite_wrote` is added if the lite tier failed, stopped without a tool call, or was discarded by the lite guard (see `THETARELAY_LITE_GUARD`), and the frontier tier answered. |
 | `x-thetarelay-p-easy` | The judge's P(easy), if the judge was asked |
 
 ## Turn log
@@ -39,8 +39,8 @@ contains prompt text, so keep it private. It never contains request headers or A
 | `client_model` | Model name that the agent sent |
 | `frontier_model` | The configured frontier model, also when the request went to the lite tier. `thetarelay report` uses it to price the all-frontier cost. |
 | `tier`, `model`, `reason` | The decision. Same values as the headers. |
-| `p_easy`, `threshold`, `judge_ms`, `judge_error` | The judge's answer, the threshold, the judge time and the judge error |
-| `judge_state` | The summary that the judge read |
+| `p_easy`, `threshold`, `judge_ms` | The judge's answer, the threshold and the judge time |
+| `features` | Numbers that describe the agent state, such as counts of reads, runs and writes, `unverified_edit`, `last_run_failed` and `request_chars`. No paths or text. For training a router offline. |
 | `status`, `upstream_ms` | Status code and time of the model request |
 | `input_tokens`, `cached_tokens`, `cache_write_tokens`, `output_tokens`, `cost_usd` | Usage from the response (both streamed and non-streamed). `cost_usd` is the cost that OpenRouter reports. `cache_write_tokens` is `null` when the provider does not report it. `input_tokens`, `output_tokens` and `cost_usd` are absent on error replies. |
 | `triage_cached_tokens`, `triage_cache_write_tokens` | Cache read and write tokens of the frontier triage call. Present only on triage requests that the frontier model handed back (`easy`). |
