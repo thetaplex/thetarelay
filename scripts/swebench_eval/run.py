@@ -5,6 +5,8 @@ Usage:
     uv run python scripts/swebench_eval/run.py run --arms opus,thetarelay,haiku --limit 1
     uv run python scripts/swebench_eval/run.py grade --arms opus,thetarelay,haiku
     uv run python scripts/swebench_eval/run.py report --markdown results/report.md
+
+Set BENCH_HOST_IP=host.docker.internal on macOS Docker Desktop so containers reach the host proxy.
 """
 
 from __future__ import annotations
@@ -49,6 +51,16 @@ ARMS: dict[str, dict[str, str]] = {
         "THETARELAY_LITE_GUARD": "irreversible",
         "THETARELAY_ESCALATE_ON_STOP": "true",
     },
+    # Lite tier is Qwen4-35B-A3B served by ThetaSpool (OpenAI API) on the host;
+    # start it before the run.
+    "thetarelay-qwen4": {
+        "THETARELAY_ROUTE_MODE": "hybrid",
+        "THETARELAY_EASY_THRESHOLD": "0.7",
+        "THETARELAY_LITE_GUARD": "irreversible",
+        "THETARELAY_ESCALATE_ON_STOP": "true",
+        "THETARELAY_LITE_BASE_URL": os.environ.get("QWEN4_LITE_URL", "http://127.0.0.1:8080"),
+        "THETARELAY_LITE_MODEL": "qwen4-35b-a3b",
+    },
     "haiku": {"THETARELAY_ROUTE_MODE": "lite"},
     "triage": {"THETARELAY_ROUTE_MODE": "triage"},
     # Labels every step: triage runs on each one, and the judge's p_easy is recorded too.
@@ -92,6 +104,8 @@ def base_proxy_env() -> dict[str, str]:
 
 
 def docker_bridge_ip() -> str:
+    if host_ip := os.environ.get("BENCH_HOST_IP", "").strip():
+        return host_ip
     try:
         out = subprocess.check_output(
             ["ip", "-4", "-o", "addr", "show", "docker0"], text=True, stderr=subprocess.DEVNULL
@@ -110,6 +124,12 @@ def start_proxy(
     host: str = "0.0.0.0",  # noqa: S104
     port: int = PORT,
 ) -> subprocess.Popen[bytes]:
+    # A proxy left on the port would answer the health check below and log to another file.
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1)
+        raise SystemExit(f"port {port} is already serving; stop the old proxy first")
+    except OSError:
+        pass
     turn_log.parent.mkdir(parents=True, exist_ok=True)
     if turn_log.exists():
         turn_log.unlink()
@@ -214,6 +234,8 @@ def _make_pi_home(proxy_base_url: str, pi_api: str) -> Path:
         json.dumps({"enabledModels": ["thetarelay/*"]}), encoding="utf-8"
     )
     rtk_bin = str(BENCH_TOOLS / "bin" / "rtk")
+    if sys.platform == "darwin":  # the bench-tools rtk is a Linux binary; init with the host's
+        rtk_bin = shutil.which("rtk") or rtk_bin
     if Path(rtk_bin).exists():
         subprocess.run(
             [rtk_bin, "init", "-g", "--agent", "pi"],
@@ -252,9 +274,9 @@ def _run_one_task_arm(
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     arm_env = _arm_env_for(arm, results)
-    benv = base_proxy_env()
-    proxy = start_proxy(arm_env, turn_log)
+    benv = {**base_proxy_env(), **arm_env}
     pi_home = _make_pi_home(f"http://{bridge_ip}:{PORT}", pi_api)
+    proxy = start_proxy(arm_env, turn_log)
     safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "-", f"sweb-{arm}-{iid}")[:60]
     container_id = ""
     patch = ""
@@ -445,6 +467,20 @@ def cmd_preflight(args: argparse.Namespace) -> None:
     print("Preflight PASSED.")
 
 
+def _check_aws_login() -> None:
+    # An expired login makes every Opus call fail; Pi then retries until the task times out.
+    profile = os.environ.get("AWS_PROFILE")
+    if not profile:
+        return
+    ok = subprocess.run(
+        ["aws", "--profile", profile, "sts", "get-caller-identity"], capture_output=True
+    )
+    if ok.returncode:
+        raise SystemExit(
+            f"AWS login for {profile} has expired: run `aws sso login --profile {profile}`"
+        )
+
+
 def cmd_run(args: argparse.Namespace) -> None:
     arms = [a.strip() for a in args.arms.split(",") if a.strip()]
     for a in arms:
@@ -471,6 +507,8 @@ def cmd_run(args: argparse.Namespace) -> None:
         iid = item["instance_id"]
         inst = instances[iid]
         pending_arms = [a for a in arms if (a, iid) not in done]
+        if pending_arms:
+            _check_aws_login()
         if not pending_arms:
             print(f"[{idx}/{len(manifest)}] {iid}: all arms already done, skipping", flush=True)
             continue
@@ -535,6 +573,14 @@ def cmd_grade(args: argparse.Namespace) -> None:
             filtered_path.write_text(
                 "".join(json.dumps(p) + "\n" for p in nonempty), encoding="utf-8"
             )
+            if sys.platform == "darwin":
+                # The grader's Docker client asks for arm64, which these images lack.
+                for pred in nonempty:
+                    tag = pred["instance_id"].replace("__", "_1776_").lower()
+                    image = f"swebench/sweb.eval.x86_64.{tag}:latest"
+                    subprocess.run(
+                        ["docker", "pull", "-q", "--platform", "linux/amd64", image], check=True
+                    )
             run_id = f"thetarelay-{arm}-{int(time.time())}"
             cmd = [
                 args.swebench_python,
@@ -605,7 +651,7 @@ def build_report(
             seen_arms.append(arm)
         latest[(arm, iid)] = row
 
-    preferred = ("opus", "thetarelay", "haiku")
+    preferred = ("opus", "thetarelay", "thetarelay-qwen4", "haiku")
     arms = arm_order or [a for a in preferred if a in seen_arms] + [
         a for a in seen_arms if a not in preferred
     ]
@@ -728,6 +774,8 @@ def build_report(
     for r_arm in routed:
         pairs.append((r_arm, "opus"))
         pairs.append((r_arm, "haiku"))
+        if r_arm == "thetarelay-qwen4":
+            pairs.append((r_arm, "thetarelay"))
     pair_lines: list[str] = []
     for a, b in pairs:
         if a not in arm_maps or b not in arm_maps:

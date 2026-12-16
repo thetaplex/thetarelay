@@ -22,15 +22,14 @@ DEFAULT_PROFILE = "thetaterm"
 DEFAULT_REGION = "us-east-1"
 DEFAULT_VPC = "vpc-03d364fdf8b8ed563"
 DEFAULT_AMI = "ami-01361368f5691f020"  # Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)
-DEFAULT_INSTANCE_TYPE = "g6.xlarge"
+DEFAULT_INSTANCE_TYPE = "m6i.2xlarge"  # no GPU needed since the judge runs in-process
 DEFAULT_VOLUME_GB = 150
 PROJECT_TAG = "thetarelay-swebench-eval"
 
 BOOTSTRAP_SCRIPT = r"""#!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== 1. Check GPU and Docker ==="
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+echo "=== 1. Docker ==="
 sudo usermod -aG docker ubuntu || true
 sudo systemctl enable --now docker
 

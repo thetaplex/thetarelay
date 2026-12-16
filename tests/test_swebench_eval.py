@@ -293,3 +293,9 @@ def test_logistic_arms_and_report_ignores_removed_arms() -> None:
     assert "`thetarelay` vs `opus`" in md
     assert "`thetarelay` vs `haiku`" in md
     assert "opus-haiku" not in md
+
+
+def test_bench_host_ip_and_qwen4_arm(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("BENCH_HOST_IP", "host.docker.internal")
+    assert run.docker_bridge_ip() == "host.docker.internal"
+    assert run.ARMS["thetarelay-qwen4"]["THETARELAY_LITE_MODEL"] == "qwen4-35b-a3b"
