@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- `THETARELAY_STAY_REQUESTS` now defaults to `1`: the request after a failed tool result goes to the frontier tier, so the lite model cannot loop on a failing step. Set `0` for the old behaviour.
+
+### Fixed
+
+- Failed file edits from agents that use the OpenAI API (Pi, OpenCode) now count as failed tool results, so the next request goes to the frontier tier.
+
 ## [0.3.0] - 2026-12-16
 
 ### Added

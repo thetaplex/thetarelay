@@ -18,10 +18,12 @@ from thetarelay import router
 from thetarelay.config import RouterConfig
 from thetarelay.proxy import STOP_NOTE, StreamUsage, _guard, create_app
 from thetarelay.router import (
+    _failure,
     events,
     features,
     requests_since_failure,
 )
+from thetarelay.steps import Group
 
 ANTH_FAIL = {
     "messages": [
@@ -645,7 +647,7 @@ def test_defaults_are_the_tested_setup() -> None:
         "anthropic/claude-haiku-5.5",
     )
     assert cfg.lite_base_url == "https://openrouter.ai/api"
-    assert (cfg.route_mode, cfg.easy_threshold, cfg.stay_requests) == ("hybrid", 0.7, 0)
+    assert (cfg.route_mode, cfg.easy_threshold, cfg.stay_requests) == ("hybrid", 0.7, 1)
     assert cfg.escalate_on_stop is False
     assert cfg.lite_max_request_chars == 400_000
 
@@ -941,6 +943,44 @@ def test_unittest_ok_after_ran_line_passes() -> None:
 def test_read_tool_text_about_exit_codes_is_not_a_failure() -> None:
     assert not _result("read", {"path": "README.md"}, "Returns exit code 2 on bad input.").failed
     assert not _result("read", {"path": "a.txt"}, "Command exited with code 2").failed
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        (
+            "Could not find the exact text in /testbed/a.py. "
+            "The old text must match exactly including all whitespace and newlines."
+        ),
+        "Could not edit file: /testbed/a.py. EACCES.",
+        (
+            "Found 2 occurrences of the text in /testbed/a.py. "
+            "The text must be unique. Please provide more context."
+        ),
+        "No changes made to /testbed/a.py. The replacement produced identical content.",
+        (
+            "Could not find oldString in a.py. "
+            "It must match exactly, including whitespace and indentation."
+        ),
+        "Found 3 matches for oldString, but expected exactly one.",
+        "No changes to apply: oldString and newString are identical.",
+        "File not found: a.py",
+        "patch verification failed: Failed to read file to update a.py: file does not exist",
+    ],
+)
+def test_edit_tool_errors_are_failures(text: str) -> None:
+    assert _failure(text, False, "write", None) == text.splitlines()[0]
+
+
+@pytest.mark.parametrize(
+    ("group", "text"),
+    [
+        ("write", "Successfully replaced text in /testbed/a.py."),
+        ("read", "Could not find the exact text in a.py"),
+    ],
+)
+def test_edit_tool_messages_that_are_not_failures(group: Group, text: str) -> None:
+    assert _failure(text, False, group, None) is None
 
 
 def _last_line(tmp_path: Path) -> dict[str, Any]:

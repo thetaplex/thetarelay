@@ -13,7 +13,7 @@ flowchart TD
     forced -->|"No"| size{"Request chars #gt; LITE_MAX_REQUEST_CHARS?"}
 
     size -->|"Yes"| frontier
-    size -->|"No"| stay{"Failed tool result in last STAY_REQUESTS requests? (default 0: off)"}
+    size -->|"No"| stay{"Failed tool result in last STAY_REQUESTS requests? (default 1)"}
 
     stay -->|"Yes"| frontier
     stay -->|"No"| user_turn{"ROUTE_MODE is triage and last message is the user's own?"}
@@ -71,7 +71,7 @@ Setting names in the diagram drop the `THETARELAY_` prefix.
 |---|---|---|
 | `THETARELAY_ROUTE_MODE` | `hybrid` (`judge` for `openai/` frontier models) | Picks the routing mode: `hybrid`, `judge`, `triage`, `random`, `lite`, or `frontier`. |
 | `THETARELAY_LITE_MAX_REQUEST_CHARS` | `400000` | Sends requests larger than this character count to the frontier tier with no note. |
-| `THETARELAY_STAY_REQUESTS` | `0` | Sends this many requests after a failed tool result to the frontier tier with no note (`0` turns this rule off). |
+| `THETARELAY_STAY_REQUESTS` | `1` | Sends this many requests after a failed tool result to the frontier tier with no note (`0` turns this rule off). |
 | `THETARELAY_EASY_THRESHOLD` | `0.7` | Sends a request to the lite stage when the judge returns `p_easy` above this value. |
 | `THETARELAY_RANDOM_LITE_SHARE` | `0.5` | Sets the probability of sending a request to the lite stage in `random` mode. |
 | `THETARELAY_LITE_GUARD` | `off` | Checks lite replies before the stop check: `irreversible` drops malformed or irreversible tool calls, and `writes` also drops file-editing steps. |

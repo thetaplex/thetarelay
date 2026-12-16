@@ -24,7 +24,8 @@ the tier.
    where its price goes up; a local lite model has a smaller context.
 2. **Recent failure.** If a tool result in the last `THETARELAY_STAY_REQUESTS` agent requests
    is a [failure](#failed-steps), the request goes to the frontier tier. A failure usually
-   means debugging, which is hard. The default is 0, so this rule is off and the judge decides;
+   means debugging, which is hard. The default is 1, so the request right after a failed tool
+   result goes to the frontier tier. Set it to 0 to turn this rule off and let the judge decide;
    the judge still sees failed steps in its summary.
 3. **Judge.** ThetaRelay asks the judge one question: can a small, fast model do the next
    step? If the judge gives a probability of "easy" above `THETARELAY_EASY_THRESHOLD`, the

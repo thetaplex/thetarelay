@@ -92,7 +92,7 @@ class RouterConfig:
     # Route to the lite tier only when the judge gives P(easy) above this value.
     easy_threshold: float = 0.7
     # After a failed tool result, keep this many requests of the conversation on the frontier.
-    stay_requests: int = 0
+    stay_requests: int = 1
     # `hybrid` (default) or `judge` (the judge alone); `random`: the same rules, but a coin with
     # P(lite) = random_lite_share replaces the judge; `lite` / `frontier`: every request to one
     # tier, no fallback.

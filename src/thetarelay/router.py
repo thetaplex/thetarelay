@@ -41,6 +41,13 @@ _SUMMARY = re.compile(r"^FAILED \((failures|errors)=|^Tests:\s+\d|^test result: 
 _UNITTEST_OK = re.compile(r"^OK( \(.*\))?$")
 _UNITTEST_RAN = re.compile(r"^Ran \d+ tests?\b")
 _SUMMARY_FAILED = re.compile(r"\b[1-9]\d* (failed|errors?)\b|FAILED")
+# Edit-tool errors (Pi, OpenCode). OpenAI-format tool results carry no error flag, and these
+# messages have no failure keyword. Matched only on results of write steps, at the line start.
+_EDIT_FAILED = re.compile(
+    r"^(Could not (find|edit) |Found \d+ (occurrences|matches) |No changes (made|to apply)"
+    r"|Unable to (edit|write) |File not found: |Path is a directory"
+    r"|patch (verification failed|rejected)|oldString must not be empty)"
+)
 _SEARCHES = frozenset({"rg", "grep", "egrep", "fgrep"})
 _REMINDER = re.compile(r"<system-reminder>.*?</system-reminder>", re.DOTALL)
 
@@ -119,6 +126,8 @@ def _failure(text: str, is_error: bool, group: Group, command: str | None) -> st
     if exits:
         line, code = exits[-1]
         return None if code == 0 else line
+    if group == "write" and (edit := next((ln for ln in lines if _EDIT_FAILED.match(ln)), None)):
+        return edit
     if group == "read":
         return None
     ran = [i for i, ln in enumerate(lines) if _UNITTEST_RAN.match(ln)]
