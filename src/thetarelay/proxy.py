@@ -367,6 +367,13 @@ class _Replay(httpx.AsyncByteStream):
         await self.upstream.aclose()
 
 
+def _replay_headers(headers: httpx.Headers) -> dict[str, str]:
+    # Replayed bytes are already decoded by httpx; keeping these makes httpx decode them again.
+    return {
+        k: v for k, v in headers.items() if k.lower() not in {"content-encoding", "content-length"}
+    }
+
+
 async def _triage(
     upstream: httpx.Response, provider: str, stream: bool
 ) -> tuple[bool, httpx.Response, dict[str, Any]]:
@@ -385,7 +392,9 @@ async def _triage(
             data = {}
         if isinstance(data, dict) and _reply_is_easy(provider, data):
             return True, upstream, _usage(provider, data)
-        replay = httpx.Response(200, headers=upstream.headers, stream=httpx.ByteStream(raw))
+        replay = httpx.Response(
+            200, headers=_replay_headers(upstream.headers), stream=httpx.ByteStream(raw)
+        )
         return False, replay, {}
     sniffer, usage, head = TriageSniffer(provider), StreamUsage(), []
     chunks = upstream.aiter_bytes()
@@ -395,12 +404,15 @@ async def _triage(
         usage.feed(chunk)
         if sniffer.verdict is False:
             stream_ = _Replay(head, chunks, upstream)
-            return False, httpx.Response(200, headers=upstream.headers, stream=stream_), {}
+            replay = httpx.Response(200, headers=_replay_headers(upstream.headers), stream=stream_)
+            return False, replay, {}
     await upstream.aclose()
     sniffer.finish()
     if sniffer.verdict:
         return True, upstream, _usage(provider, {"usage": usage.usage})
-    done = httpx.Response(200, headers=upstream.headers, stream=httpx.ByteStream(b"".join(head)))
+    done = httpx.Response(
+        200, headers=_replay_headers(upstream.headers), stream=httpx.ByteStream(b"".join(head))
+    )
     return False, done, {}
 
 
@@ -744,7 +756,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
                     lite_raw, lite_headers = raw, upstream.headers
                 else:
                     upstream = httpx.Response(
-                        200, headers=upstream.headers, stream=httpx.ByteStream(raw)
+                        200, headers=_replay_headers(upstream.headers), stream=httpx.ByteStream(raw)
                     )
         except httpx.TransportError as exc:
             if not can_fall_back:
@@ -771,7 +783,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
                 record["stop_check_cached_tokens"] = stop_usage.get("cached_tokens")
                 record["stop_check_cache_write_tokens"] = stop_usage.get("cache_write_tokens")
                 upstream = httpx.Response(
-                    200, headers=lite_headers, stream=httpx.ByteStream(lite_raw)
+                    200, headers=_replay_headers(lite_headers), stream=httpx.ByteStream(lite_raw)
                 )
         if escalation:
             # The lite server is down, its reply would end the agent's turn, or the guard

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Triaged and stop-checked replies from a frontier tier that compresses its responses (the Anthropic API) no longer fail mid-stream with a decoding error, which made agents retry each step.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

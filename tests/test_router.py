@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
 import hashlib
 import json
 import random
@@ -571,6 +572,60 @@ async def test_triage_streams_both_ways(tmp_path: Path) -> None:
     resp = await _post_openai(app, {**TOOL_RUN, "stream": True})
     assert resp.headers["x-thetarelay-tier"] == "frontier"
     assert resp.content == hard  # replayed byte for byte
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_triage_replays_gzipped_anthropic_stream(tmp_path: Path) -> None:
+    sse = (
+        b'event: message_start\ndata: {"type":"message_start","message":'
+        b'{"usage":{"input_tokens":10}}}\n\n'
+        b'event: content_block_start\ndata: {"type":"content_block_start","index":0,'
+        b'"content_block":{"type":"text","text":""}}\n\n'
+        b'event: content_block_delta\ndata: {"type":"content_block_delta","index":0,'
+        b'"delta":{"type":"text_delta","text":"Let me inspect a.py."}}\n\n'
+        b'event: message_stop\ndata: {"type":"message_stop"}\n\n'
+    )
+    app, calls = _app(tmp_path, None, route_mode="triage")
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((str(request.url), json.loads(request.content), dict(request.headers)))
+        return httpx.Response(
+            200,
+            content=gzip.compress(sse),
+            headers={"content-type": "text/event-stream", "content-encoding": "gzip"},
+        )
+
+    app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    resp = await _post(app, {**AFTER_TOOL, "stream": True})
+    assert resp.status_code == 200
+    assert resp.headers["x-thetarelay-tier"] == "frontier"
+    assert resp.content == sse
+    assert len(calls) == 1
+
+
+@pytest.mark.asyncio
+async def test_triage_replays_gzipped_anthropic_reply(tmp_path: Path) -> None:
+    reply = {
+        "content": [{"type": "text", "text": "Let me inspect a.py."}],
+        "usage": {"input_tokens": 10, "output_tokens": 5},
+    }
+    raw = json.dumps(reply).encode()
+    app, calls = _app(tmp_path, None, route_mode="triage")
+
+    async def handler(request: httpx.Request) -> httpx.Response:
+        calls.append((str(request.url), json.loads(request.content), dict(request.headers)))
+        return httpx.Response(
+            200,
+            content=gzip.compress(raw),
+            headers={"content-type": "application/json", "content-encoding": "gzip"},
+        )
+
+    app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
+    resp = await _post(app, AFTER_TOOL)
+    assert resp.status_code == 200
+    assert resp.headers["x-thetarelay-tier"] == "frontier"
+    assert resp.json() == reply
     assert len(calls) == 1
 
 
