@@ -22,42 +22,24 @@ DEFAULT_PROFILE = "thetaterm"
 DEFAULT_REGION = "us-east-1"
 DEFAULT_VPC = "vpc-03d364fdf8b8ed563"
 DEFAULT_AMI = "ami-01361368f5691f020"  # Deep Learning Base OSS Nvidia Driver GPU AMI (Ubuntu 24.04)
-DEFAULT_INSTANCE_TYPE = "g6.xlarge"
+DEFAULT_INSTANCE_TYPE = "m6i.2xlarge"  # no GPU needed since the judge runs in-process
 DEFAULT_VOLUME_GB = 150
 PROJECT_TAG = "thetarelay-swebench-eval"
 
 BOOTSTRAP_SCRIPT = r"""#!/usr/bin/env bash
 set -euo pipefail
 
-echo "=== 1. Check GPU and Docker ==="
-nvidia-smi --query-gpu=name,memory.total --format=csv,noheader
+echo "=== 1. Docker ==="
 sudo usermod -aG docker ubuntu || true
 sudo systemctl enable --now docker
 
-echo "=== 2. Install Ollama and pull tev1 (pinned in GPU VRAM) ==="
-if ! command -v ollama >/dev/null 2>&1; then
-  curl -fsSL https://ollama.com/install.sh | sh
-fi
-sudo mkdir -p /etc/systemd/system/ollama.service.d
-printf '[Service]\nEnvironment="OLLAMA_KEEP_ALIVE=24h"\n' | \
-  sudo tee /etc/systemd/system/ollama.service.d/override.conf >/dev/null
-sudo systemctl daemon-reload
-sudo systemctl enable --now ollama
-for _ in $(seq 1 30); do
-  curl -sf http://127.0.0.1:11434/api/tags >/dev/null && break
-  sleep 1
-done
-ollama pull tev1
-curl -sf http://127.0.0.1:11434/api/generate \
-  -d '{"model":"tev1","prompt":"warmup","stream":false}' >/dev/null || true
-
-echo "=== 3. Install uv ==="
+echo "=== 2. Install uv ==="
 if ! command -v uv >/dev/null 2>&1; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
 fi
 export PATH="$HOME/.local/bin:$PATH"
 
-echo "=== 4. Build /opt/bench-tools (Node 22 + pi + static rtk) ==="
+echo "=== 3. Build /opt/bench-tools (Node 22 + pi + static rtk) ==="
 sudo mkdir -p /opt/bench-tools
 sudo chown -R ubuntu:ubuntu /opt/bench-tools
 if [ ! -x /opt/bench-tools/bin/node ]; then
@@ -84,7 +66,7 @@ if 'x86_64-unknown-linux-musl' in a['name'] and a['name'].endswith('.tar.gz')))"
   chmod +x /opt/bench-tools/bin/rtk
 fi
 
-echo "=== 5. Create /opt/swebench-venv (swebench + datasets) ==="
+echo "=== 4. Create /opt/swebench-venv (swebench + datasets) ==="
 sudo mkdir -p /opt/swebench-venv
 sudo chown -R ubuntu:ubuntu /opt/swebench-venv
 if [ ! -x /opt/swebench-venv/bin/python ]; then
@@ -92,7 +74,7 @@ if [ ! -x /opt/swebench-venv/bin/python ]; then
 fi
 uv pip install --python /opt/swebench-venv/bin/python swebench datasets
 
-echo "=== 6. Sync thetarelay environment ==="
+echo "=== 5. Sync thetarelay environment ==="
 cd /home/ubuntu/thetarelay
 uv sync --python 3.13 --locked --extra headroom --extra bedrock
 echo "=== Bootstrap complete ==="
@@ -592,6 +574,14 @@ def cmd_link_bedrock(args: argparse.Namespace) -> None:
 def cmd_down(_: argparse.Namespace) -> None:
     state = _load_state()
     profile, region = state["profile"], state["region"]
+    # Every delete below ignores errors, and the state file goes at the end: an expired login
+    # would lose the state with nothing deleted. Check both logins first.
+    for p in {profile, state.get("bedrock_profile") or profile}:
+        ok = subprocess.run(
+            ["aws", "--profile", p, "sts", "get-caller-identity"], capture_output=True
+        )
+        if ok.returncode:
+            raise SystemExit(f"AWS login for {p} has expired: run `aws sso login --profile {p}`")
 
     if iid := state.get("instance_id"):
         print(f"Terminating instance {iid}...")
@@ -794,7 +784,7 @@ def main() -> None:
     u.add_argument("--instance-type", default=DEFAULT_INSTANCE_TYPE)
     u.add_argument("--volume-gb", type=int, default=DEFAULT_VOLUME_GB)
 
-    sub.add_parser("bootstrap", help="Sync code and install Ollama/tev1, pi, rtk, swebench")
+    sub.add_parser("bootstrap", help="Sync code and install pi, rtk, swebench")
     lb = sub.add_parser(
         "link-bedrock", help="Attach temporary cross-account Bedrock role to EC2 host"
     )

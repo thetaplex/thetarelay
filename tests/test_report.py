@@ -157,7 +157,6 @@ def test_price_lookup_failure_is_na_with_reason(tmp_path: Path) -> None:
 def test_json_output_via_cli(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.delenv("THETARELAY_JUDGE_URL", raising=False)  # report needs no proxy settings
     path = write(tmp_path, [line(inp=1_000_000, out=10_000, cost=0.01)])
     main(["report", str(path), "--offline", "--price-input", "5", "--price-output", "25", "--json"])
     out = json.loads(capsys.readouterr().out)
@@ -251,3 +250,31 @@ def test_openai_input_includes_cache(tmp_path: Path) -> None:
     prices = {"input": 5.0, "output": 25.0, "cache_read": 0.5}
     r = build(write(tmp_path, rows), prices=prices)
     assert r["estimate_usd"] == pytest.approx((200 * 5 + 800 * 0.5) / 1e6)
+
+
+def test_headline(tmp_path: Path) -> None:
+    rows = [line(inp=1_000_000, cost=0.01), line("frontier", cost=1.0)]
+    r = build(write(tmp_path, rows))
+    assert r["headline"] == (
+        "ThetaRelay: $1.01 instead of $6.00 all-frontier (\N{MINUS SIGN}83%), "
+        "50% of requests on lite-model, 2 requests."
+    )
+    assert report.format_text(r).splitlines()[0] == r["headline"]
+
+
+def test_headline_unknown_prices(tmp_path: Path) -> None:
+    r = build(write(tmp_path, [line(cost=0.5)]), prices=None)
+    assert "unknown" in r["headline"]
+    assert "instead of" not in r["headline"]
+
+
+def test_all_lite_log_prices_with_logged_frontier_model(tmp_path: Path) -> None:
+    rows = [line(inp=1_000_000, out=10_000, cost=0.01, frontier_model=OPUS)]
+    r = build(write(tmp_path, rows))
+    assert r["estimate_usd"] == pytest.approx(5.25)
+    assert "unknown" not in r["headline"]
+
+
+def test_all_lite_log_without_frontier_model_stays_unknown(tmp_path: Path) -> None:
+    r = report.build(write(tmp_path, [line(cost=0.01)]), offline=True)
+    assert r["estimate_usd"] is None

@@ -12,7 +12,7 @@ from typing import Any
 import httpx
 import pytest
 
-from thetarelay import bedrock
+from thetarelay import bedrock, router
 from thetarelay.config import RouterConfig
 from thetarelay.proxy import STOP_NOTE, create_app
 
@@ -21,6 +21,11 @@ CLAUDE_BEDROCK = "us.anthropic.claude-opus-5-5-v1:0"
 NOVA_BEDROCK = "us.amazon.nova-lite-v1:0"
 QWEN_BEDROCK = "qwen.qwen3-coder-30b-a3b-v1:0"
 OPENAI_BEDROCK = "us.openai.gpt-6.1-terra"
+
+
+@pytest.fixture(autouse=True)
+def _judge_says_easy(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(router, "logistic_p_easy", lambda feats: 0.95)
 
 
 @pytest.fixture(autouse=True)
@@ -243,10 +248,6 @@ async def test_missing_auth_502_on_frontier_and_fallback_on_lite(
 
     def handler(req: httpx.Request) -> httpx.Response:
         calls.append(str(req.url))
-        if "judge.test" in str(req.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.95, "hard": 0.05}}}}
-            )
         return httpx.Response(
             200,
             json={
@@ -261,7 +262,6 @@ async def test_missing_auth_502_on_frontier_and_fallback_on_lite(
         frontier_base_url="http://frontier.test",
         frontier_model="anthropic/claude-opus-5.5",
         frontier_api_key="sk-f",
-        judge_url="http://judge.test/v1/systemone",
         route_mode="judge",
         turn_log_path=str(tmp_path / "lite.jsonl"),
         enable_headroom_middleware=False,
@@ -286,16 +286,13 @@ async def test_anthropic_invoke_streaming_caching_headers_and_hybrid_triage(
 ) -> None:
     monkeypatch.setenv("AWS_ACCESS_KEY_ID", "AKIATEST")
     monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "SECRETTEST")
+    monkeypatch.setattr(router, "logistic_p_easy", lambda feats: 0.2)
     recorded: list[tuple[str, dict[str, Any], dict[str, str]]] = []
     triage_easy = False
 
     def handler(req: httpx.Request) -> httpx.Response:
         body = json.loads(req.content)
         recorded.append((str(req.url), body, dict(req.headers)))
-        if "judge.test" in str(req.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.2, "hard": 0.8}}}}
-            )
         if "local.test" in str(req.url):
             sse = (
                 b'event: message_start\ndata: {"type":"message_start","message":{"usage":'
@@ -362,7 +359,6 @@ async def test_anthropic_invoke_streaming_caching_headers_and_hybrid_triage(
         frontier_model=CLAUDE_BEDROCK,
         lite_base_url="http://local.test",
         lite_model="qwen3:8b",
-        judge_url="http://judge.test/v1/systemone",
         route_mode="frontier",
         turn_log_path=str(tmp_path / "turns.jsonl"),
         enable_headroom_middleware=False,
@@ -427,7 +423,17 @@ async def test_anthropic_invoke_streaming_caching_headers_and_hybrid_triage(
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://relay"
     ) as client:
-        resp2 = await client.post("/v1/messages", json=req_body)
+        after_tool = {
+            **req_body,
+            "messages": [
+                *req_body["messages"][:-1],
+                {
+                    "role": "user",
+                    "content": [{"type": "tool_result", "tool_use_id": "t", "content": "ok"}],
+                },
+            ],
+        }
+        resp2 = await client.post("/v1/messages", json=after_tool)
     assert resp2.status_code == 200
     assert "local ok" in resp2.text
     assert resp2.headers["x-thetarelay-tier"] == "lite"
@@ -655,10 +661,6 @@ async def test_converse_stream_lite_guard_and_anthropic_to_nova(
 
     def handler(req: httpx.Request) -> httpx.Response:
         seen_urls.append(str(req.url))
-        if "judge.test" in str(req.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.95, "hard": 0.05}}}}
-            )
         if "frontier.test" in str(req.url):
             sse = (
                 b'data: {"id":"f1","choices":[{"index":0,"delta":{"content":"safe"},'
@@ -704,7 +706,6 @@ async def test_converse_stream_lite_guard_and_anthropic_to_nova(
         frontier_base_url="http://frontier.test",
         frontier_model="anthropic/claude-opus-5.5",
         frontier_api_key="sk-f",
-        judge_url="http://judge.test/v1/systemone",
         route_mode="judge",
         lite_guard="irreversible",
         turn_log_path=str(tmp_path / "guard.jsonl"),
@@ -797,10 +798,6 @@ async def test_eventstream_exception_frame_triggers_lite_fallback_and_stream_cut
 
     # 1. Buffered lite guard catches EventStream exception -> escalates (`lite_failed`).
     def handler(req: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(req.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.95, "hard": 0.05}}}}
-            )
         if "frontier.test" in str(req.url):
             return httpx.Response(
                 200,
@@ -819,7 +816,6 @@ async def test_eventstream_exception_frame_triggers_lite_fallback_and_stream_cut
         frontier_base_url="http://frontier.test",
         frontier_model="anthropic/claude-opus-5.5",
         frontier_api_key="sk-f",
-        judge_url="http://judge.test/v1/systemone",
         route_mode="judge",
         lite_guard="irreversible",
         turn_log_path=str(tmp_path / "exc1.jsonl"),
@@ -886,10 +882,6 @@ async def test_stop_check_reaches_bedrock_frontier(
     sent: list[dict[str, Any]] = []
 
     def handler(req: httpx.Request) -> httpx.Response:
-        if "judge.test" in str(req.url):
-            return httpx.Response(
-                200, json={"answers": {"route": {"probabilities": {"easy": 0.95, "hard": 0.05}}}}
-            )
         text = "wrap-up"
         if "bedrock-runtime" in str(req.url):
             sent.append(json.loads(req.content))
@@ -903,7 +895,6 @@ async def test_stop_check_reaches_bedrock_frontier(
         lite_model="qwen3:8b",
         frontier_base_url=BEDROCK_URL,
         frontier_model=CLAUDE_BEDROCK,
-        judge_url="http://judge.test/v1/systemone",
         route_mode="judge",
         escalate_on_stop=True,
         turn_log_path=str(tmp_path / "turns.jsonl"),

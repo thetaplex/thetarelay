@@ -23,7 +23,7 @@ from fastapi.responses import StreamingResponse
 
 from . import __version__
 from .bedrock import is_bedrock_url, send_bedrock
-from .config import RouterConfig
+from .config import ANTHROPIC_VERSION, RouterConfig, is_anthropic_url
 from .router import Decision, conversation_key, decide, events, request_chars
 from .steps import SEVERITY, Group, classify, signals_tool_call, tool_calls
 
@@ -97,6 +97,17 @@ def _mark_cache(body: dict[str, Any], out: dict[str, Any]) -> None:
         out["cache_control"] = {"type": "ephemeral"}
 
 
+def _auth(hdrs: dict[str, str], base_url: str, key: str) -> None:
+    """Set a tier's own key; the Anthropic API takes `x-api-key` and needs `anthropic-version`."""
+    if is_anthropic_url(base_url):
+        if key:
+            hdrs["x-api-key"] = key
+        if not any(k.lower() == "anthropic-version" for k in hdrs):
+            hdrs["anthropic-version"] = ANTHROPIC_VERSION
+    elif key:
+        hdrs["authorization"] = f"Bearer {key}"
+
+
 def _outbound(
     cfg: RouterConfig,
     body: dict[str, Any],
@@ -129,8 +140,7 @@ def _outbound(
                     out["thinking"] = {"type": "disabled"}
                 else:
                     out["reasoning_effort"] = "none"
-            if cfg.lite_api_key:
-                hdrs["authorization"] = f"Bearer {cfg.lite_api_key}"
+            _auth(hdrs, cfg.lite_base_url, cfg.lite_api_key)
             _mark_cache(body, out)
         return cfg.lite_base_url + _PATHS[provider], out, hdrs
     out["model"] = cfg.frontier_model
@@ -145,9 +155,10 @@ def _outbound(
             for k, v in hdrs.items()
             if k.lower() not in _CREDENTIAL_HEADERS and not k.lower().startswith("anthropic-")
         }
-    elif cfg.frontier_api_key:
-        hdrs = {k: v for k, v in hdrs.items() if k.lower() not in _CREDENTIAL_HEADERS}
-        hdrs["authorization"] = f"Bearer {cfg.frontier_api_key}"
+    else:
+        if cfg.frontier_api_key:
+            hdrs = {k: v for k, v in hdrs.items() if k.lower() not in _CREDENTIAL_HEADERS}
+        _auth(hdrs, cfg.frontier_base_url, cfg.frontier_api_key)
     return cfg.frontier_base_url + _PATHS[provider], out, hdrs
 
 
@@ -528,7 +539,6 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             "config": {
                 "lite_model": cfg.lite_model,
                 "frontier_model": cfg.frontier_model,
-                "judge_model": cfg.judge_model,
                 "easy_threshold": cfg.easy_threshold,
                 "stay_requests": cfg.stay_requests,
             },
@@ -549,14 +559,14 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             "messages": len(body.get("messages") or []),
             "stream": bool(body.get("stream")),
             "client_model": body.get("model"),
+            "frontier_model": cfg.frontier_model,
             "tier": decision.tier,
             "model": out_body["model"],
             "reason": decision.reason,
             "p_easy": decision.p_easy,
             "threshold": cfg.easy_threshold,
             "judge_ms": decision.judge_ms,
-            "judge_error": decision.judge_error,
-            "judge_state": decision.judge_state,
+            "features": decision.features,
             "cached_tokens": None,
             "cache_write_tokens": None,
         }

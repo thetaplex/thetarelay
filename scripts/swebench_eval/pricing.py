@@ -162,7 +162,6 @@ def summarize_task_turns(
     triage_handoffs = 0
     judge_direct_lite = 0
     escalations = 0
-    judge_errors = 0
 
     frontier_cost = 0.0
     lite_cost = 0.0
@@ -190,8 +189,6 @@ def summarize_task_turns(
             triage_handoffs += 1
         if "; lite_" in reason:
             escalations += 1
-        if row.get("judge_error"):
-            judge_errors += 1
 
         costs = price_turn_row(row, frontier_model, lite_model, overrides=overrides)
         if tier == "lite":
@@ -228,7 +225,6 @@ def summarize_task_turns(
         "triage_handoffs": triage_handoffs,
         "judge_direct_lite": judge_direct_lite,
         "escalations": escalations,
-        "judge_errors": judge_errors,
         "tokens": tier_tokens,
         "frontier_cost_usd": round(frontier_cost, 6),
         "lite_cost_usd": round(lite_cost, 6),

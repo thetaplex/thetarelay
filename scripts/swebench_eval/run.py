@@ -2,9 +2,11 @@
 
 Usage:
     uv run python scripts/swebench_eval/run.py preflight
-    uv run python scripts/swebench_eval/run.py run --arms opus,opus-haiku,haiku --limit 1
-    uv run python scripts/swebench_eval/run.py grade --arms opus,opus-haiku,haiku
+    uv run python scripts/swebench_eval/run.py run --arms opus,thetarelay,haiku --limit 1
+    uv run python scripts/swebench_eval/run.py grade --arms opus,thetarelay,haiku
     uv run python scripts/swebench_eval/run.py report --markdown results/report.md
+
+Set BENCH_HOST_IP=host.docker.internal on macOS Docker Desktop so containers reach the host proxy.
 """
 
 from __future__ import annotations
@@ -40,25 +42,34 @@ DEFAULT_SWEBENCH_PY = os.environ.get("SWEBENCH_PYTHON", "/opt/swebench-venv/bin/
 
 ARMS: dict[str, dict[str, str]] = {
     "opus": {"THETARELAY_ROUTE_MODE": "frontier"},
-    "opus-haiku": {"THETARELAY_ROUTE_MODE": "hybrid"},
-    "opus-haiku-t08": {
+    # Hybrid routing with the built-in judge; guard and stop check on.
+    # ThetaRelay with its defaults (hybrid, built-in judge, threshold 0.7), the guard and the
+    # stop check: the setup in the README.
+    "thetarelay": {
         "THETARELAY_ROUTE_MODE": "hybrid",
-        "THETARELAY_EASY_THRESHOLD": "0.8",
+        "THETARELAY_EASY_THRESHOLD": "0.7",
         "THETARELAY_LITE_GUARD": "irreversible",
         "THETARELAY_ESCALATE_ON_STOP": "true",
     },
-    # Same settings as opus-haiku-t08; the label keeps runs before and after the
-    # escalate-on-stop confirm check apart.
-    "opus-haiku-t08-confirm": {
+    # Lite tier is Qwen4-35B-A3B served by ThetaSpool (OpenAI API) on the host;
+    # start it before the run.
+    "thetarelay-qwen4": {
         "THETARELAY_ROUTE_MODE": "hybrid",
-        "THETARELAY_EASY_THRESHOLD": "0.8",
+        "THETARELAY_EASY_THRESHOLD": "0.7",
         "THETARELAY_LITE_GUARD": "irreversible",
         "THETARELAY_ESCALATE_ON_STOP": "true",
+        "THETARELAY_LITE_BASE_URL": os.environ.get("QWEN4_LITE_URL", "http://127.0.0.1:8080"),
+        "THETARELAY_LITE_MODEL": "qwen4-35b-a3b",
     },
     "haiku": {"THETARELAY_ROUTE_MODE": "lite"},
-    "judge": {"THETARELAY_ROUTE_MODE": "judge"},
     "triage": {"THETARELAY_ROUTE_MODE": "triage"},
-    "random-hybrid": {"THETARELAY_ROUTE_MODE": "random"},
+    # Labels every step: triage runs on each one, and the judge's p_easy is recorded too.
+    "triage-label": {
+        "THETARELAY_ROUTE_MODE": "triage",
+        "THETARELAY_SHADOW_SHARE": "0.01",
+        "THETARELAY_LITE_GUARD": "irreversible",
+        "THETARELAY_ESCALATE_ON_STOP": "true",
+    },
 }
 
 PROMPT_TEMPLATE = (
@@ -87,16 +98,14 @@ def base_proxy_env() -> dict[str, str]:
         "THETARELAY_LITE_MODEL": os.environ.get(
             "THETARELAY_LITE_MODEL", "us.anthropic.claude-haiku-5-5"
         ),
-        "THETARELAY_JUDGE_URL": os.environ.get(
-            "THETARELAY_JUDGE_URL", "http://127.0.0.1:11434/v1/systemone"
-        ),
-        "THETARELAY_JUDGE_MODEL": os.environ.get("THETARELAY_JUDGE_MODEL", "tev1"),
         "THETARELAY_HEADROOM_MIDDLEWARE": os.environ.get("THETARELAY_HEADROOM_MIDDLEWARE", "true"),
         "AWS_REGION": os.environ.get("AWS_REGION", "us-east-1"),
     }
 
 
 def docker_bridge_ip() -> str:
+    if host_ip := os.environ.get("BENCH_HOST_IP", "").strip():
+        return host_ip
     try:
         out = subprocess.check_output(
             ["ip", "-4", "-o", "addr", "show", "docker0"], text=True, stderr=subprocess.DEVNULL
@@ -115,6 +124,12 @@ def start_proxy(
     host: str = "0.0.0.0",  # noqa: S104
     port: int = PORT,
 ) -> subprocess.Popen[bytes]:
+    # A proxy left on the port would answer the health check below and log to another file.
+    try:
+        urllib.request.urlopen(f"http://127.0.0.1:{port}/health", timeout=1)
+        raise SystemExit(f"port {port} is already serving; stop the old proxy first")
+    except OSError:
+        pass
     turn_log.parent.mkdir(parents=True, exist_ok=True)
     if turn_log.exists():
         turn_log.unlink()
@@ -160,20 +175,7 @@ def start_proxy(
 def _arm_env_for(arm: str, results: Path) -> dict[str, str]:
     if arm not in ARMS:
         raise SystemExit(f"unknown arm: {arm}")
-    env = dict(ARMS[arm])
-    if arm == "random-hybrid":
-        turn_dir = results / "turns" / "opus-haiku"
-        rows = [
-            json.loads(ln)
-            for p in sorted(turn_dir.glob("*.jsonl"))
-            for ln in p.read_text().splitlines()
-            if ln.strip()
-        ]
-        if not rows:
-            raise SystemExit("random-hybrid requires completed opus-haiku turn logs first")
-        share = sum(r.get("tier") == "lite" for r in rows) / len(rows)
-        env["THETARELAY_RANDOM_LITE_SHARE"] = f"{share:.3f}"
-    return env
+    return dict(ARMS[arm])
 
 
 def _load_swebench_instances(
@@ -232,6 +234,8 @@ def _make_pi_home(proxy_base_url: str, pi_api: str) -> Path:
         json.dumps({"enabledModels": ["thetarelay/*"]}), encoding="utf-8"
     )
     rtk_bin = str(BENCH_TOOLS / "bin" / "rtk")
+    if sys.platform == "darwin":  # the bench-tools rtk is a Linux binary; init with the host's
+        rtk_bin = shutil.which("rtk") or rtk_bin
     if Path(rtk_bin).exists():
         subprocess.run(
             [rtk_bin, "init", "-g", "--agent", "pi"],
@@ -270,9 +274,9 @@ def _run_one_task_arm(
     log_path.parent.mkdir(parents=True, exist_ok=True)
 
     arm_env = _arm_env_for(arm, results)
-    benv = base_proxy_env()
-    proxy = start_proxy(arm_env, turn_log)
+    benv = {**base_proxy_env(), **arm_env}
     pi_home = _make_pi_home(f"http://{bridge_ip}:{PORT}", pi_api)
+    proxy = start_proxy(arm_env, turn_log)
     safe_name = re.sub(r"[^a-zA-Z0-9_.-]", "-", f"sweb-{arm}-{iid}")[:60]
     container_id = ""
     patch = ""
@@ -424,30 +428,7 @@ def _run_one_task_arm(
 
 
 def cmd_preflight(args: argparse.Namespace) -> None:
-    benv = base_proxy_env()
-    print("1) Checking Ollama tev1 judge...")
-    t0 = time.perf_counter()
-    with httpx.Client(timeout=60.0) as client:
-        r = client.post(
-            benv["THETARELAY_JUDGE_URL"],
-            json={
-                "model": benv["THETARELAY_JUDGE_MODEL"],
-                "keep_alive": "24h",
-                "state": {"goal": "list files", "recent_steps": "", "last_message": "run ls"},
-                "questions": {
-                    "route": {
-                        "type": "choice",
-                        "instructions": "Easy or hard?",
-                        "criteria": {"easy": "routine", "hard": "complex"},
-                    }
-                },
-            },
-        )
-        r.raise_for_status()
-        p_easy = r.json()["answers"]["route"]["probabilities"]["easy"]
-    print(f"   tev1 ok: P(easy)={p_easy:.3f} in {(time.perf_counter() - t0) * 1000:.0f} ms")
-
-    print("2) Checking Bedrock frontier & lite through ThetaRelay...")
+    print("1) Checking Bedrock frontier & lite through ThetaRelay...")
     tmp_dir = Path(tempfile.mkdtemp(prefix="swebench-preflight-"))
     try:
         for mode, label in (("frontier", "opus"), ("lite", "haiku")):
@@ -475,7 +456,7 @@ def cmd_preflight(args: argparse.Namespace) -> None:
     finally:
         shutil.rmtree(tmp_dir, ignore_errors=True)
 
-    print("3) Checking Docker, pi, rtk, and swebench venv...")
+    print("2) Checking Docker, pi, rtk, and swebench venv...")
     subprocess.run(["docker", "info", "--format", "{{.ServerVersion}}"], check=True)
     subprocess.run([str(BENCH_TOOLS / "bin" / "pi"), "--version"], check=True)
     if (BENCH_TOOLS / "bin" / "rtk").exists():
@@ -484,6 +465,20 @@ def cmd_preflight(args: argparse.Namespace) -> None:
         [args.swebench_python, "-c", "import swebench, datasets; print('swebench ok')"], check=True
     )
     print("Preflight PASSED.")
+
+
+def _check_aws_login() -> None:
+    # An expired login makes every Opus call fail; Pi then retries until the task times out.
+    profile = os.environ.get("AWS_PROFILE")
+    if not profile:
+        return
+    ok = subprocess.run(
+        ["aws", "--profile", profile, "sts", "get-caller-identity"], capture_output=True
+    )
+    if ok.returncode:
+        raise SystemExit(
+            f"AWS login for {profile} has expired: run `aws sso login --profile {profile}`"
+        )
 
 
 def cmd_run(args: argparse.Namespace) -> None:
@@ -512,6 +507,8 @@ def cmd_run(args: argparse.Namespace) -> None:
         iid = item["instance_id"]
         inst = instances[iid]
         pending_arms = [a for a in arms if (a, iid) not in done]
+        if pending_arms:
+            _check_aws_login()
         if not pending_arms:
             print(f"[{idx}/{len(manifest)}] {iid}: all arms already done, skipping", flush=True)
             continue
@@ -530,6 +527,8 @@ def cmd_run(args: argparse.Namespace) -> None:
                 f"patch={rec['patch_chars']}B",
                 flush=True,
             )
+        # Images are 5-10 GB each; keep only the current one or the disk fills by ~task 35.
+        subprocess.run(["docker", "rmi", inst["image_key"]], check=False, capture_output=True)
 
 
 def cmd_grade(args: argparse.Namespace) -> None:
@@ -574,6 +573,14 @@ def cmd_grade(args: argparse.Namespace) -> None:
             filtered_path.write_text(
                 "".join(json.dumps(p) + "\n" for p in nonempty), encoding="utf-8"
             )
+            if sys.platform == "darwin":
+                # The grader's Docker client asks for arm64, which these images lack.
+                for pred in nonempty:
+                    tag = pred["instance_id"].replace("__", "_1776_").lower()
+                    image = f"swebench/sweb.eval.x86_64.{tag}:latest"
+                    subprocess.run(
+                        ["docker", "pull", "-q", "--platform", "linux/amd64", image], check=True
+                    )
             run_id = f"thetarelay-{arm}-{int(time.time())}"
             cmd = [
                 args.swebench_python,
@@ -632,6 +639,8 @@ def build_report(
     for row in tasks:
         iid = str(row["instance_id"])
         arm = str(row["arm"])
+        if arm not in ARMS:  # runs of arms that no longer exist stay in results/
+            continue
         if iid not in task_meta:
             task_order.append(iid)
             task_meta[iid] = {
@@ -642,7 +651,7 @@ def build_report(
             seen_arms.append(arm)
         latest[(arm, iid)] = row
 
-    preferred = ("opus", "opus-haiku", "opus-haiku-t08", "opus-haiku-t08-confirm", "haiku")
+    preferred = ("opus", "thetarelay", "thetarelay-qwen4", "haiku")
     arms = arm_order or [a for a in preferred if a in seen_arms] + [
         a for a in seen_arms if a not in preferred
     ]
@@ -765,11 +774,8 @@ def build_report(
     for r_arm in routed:
         pairs.append((r_arm, "opus"))
         pairs.append((r_arm, "haiku"))
-    if "opus-haiku-t08" in arm_maps and "opus-haiku" in arm_maps:
-        pairs.append(("opus-haiku-t08", "opus-haiku"))
-    if "opus-haiku-t08-confirm" in arm_maps and "opus-haiku-t08" in arm_maps:
-        pairs.append(("opus-haiku-t08-confirm", "opus-haiku-t08"))
-    pairs.append(("haiku", "opus"))
+        if r_arm == "thetarelay-qwen4":
+            pairs.append((r_arm, "thetarelay"))
     pair_lines: list[str] = []
     for a, b in pairs:
         if a not in arm_maps or b not in arm_maps:
@@ -831,13 +837,11 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="SWE-bench Verified harness for ThetaRelay")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
-    p = sub.add_parser(
-        "preflight", help="Verify tev1 judge, Bedrock tiers, Docker, pi, and swebench"
-    )
+    p = sub.add_parser("preflight", help="Verify Bedrock tiers, Docker, pi, and swebench")
     p.add_argument("--swebench-python", default=DEFAULT_SWEBENCH_PY)
 
     r = sub.add_parser("run", help="Run Pi through ThetaRelay on SWE-bench tasks")
-    r.add_argument("--arms", default="opus,opus-haiku,haiku")
+    r.add_argument("--arms", default="opus,thetarelay,haiku")
     r.add_argument("--tasks", default=str(DEFAULT_TASKS))
     r.add_argument("--results", default=str(DEFAULT_RESULTS))
     r.add_argument("--limit", type=int, default=0)
@@ -852,7 +856,7 @@ def main() -> None:
     g = sub.add_parser(
         "grade", help="Grade predictions with official swebench.harness.run_evaluation"
     )
-    g.add_argument("--arms", default="opus,opus-haiku,haiku")
+    g.add_argument("--arms", default="opus,thetarelay,haiku")
     g.add_argument("--results", default=str(DEFAULT_RESULTS))
     g.add_argument("--instance-ids", default="")
     g.add_argument("--max-workers", type=int, default=2)

@@ -13,10 +13,12 @@ flowchart TD
     forced -->|"No"| size{"Request chars #gt; LITE_MAX_REQUEST_CHARS?"}
 
     size -->|"Yes"| frontier
-    size -->|"No"| stay{"Failed tool result in last STAY_REQUESTS requests? (default 0: off)"}
+    size -->|"No"| stay{"Failed tool result in last STAY_REQUESTS requests? (default 1)"}
 
     stay -->|"Yes"| frontier
-    stay -->|"No"| is_triage{"ROUTE_MODE is triage?"}
+    stay -->|"No"| user_turn{"ROUTE_MODE is triage and last message is the user's own?"}
+    user_turn -->|"Yes (user_turn)"| frontier
+    user_turn -->|"No"| is_triage{"ROUTE_MODE is triage?"}
 
     is_triage -->|"Yes"| triage["Frontier server with router note after last message (triage)"]
     is_triage -->|"No"| is_random{"ROUTE_MODE is random?"}
@@ -26,9 +28,7 @@ flowchart TD
     coin -->|"No"| frontier
     is_random -->|"No (judge or hybrid)"| judge["Ask judge (modes judge and hybrid)"]
 
-    judge --> judge_ok{"Judge answers?"}
-    judge_ok -->|"No (error or no answer)"| frontier
-    judge_ok -->|"Yes"| threshold{"p_easy #gt; EASY_THRESHOLD?"}
+    judge --> threshold{"p_easy #gt; EASY_THRESHOLD? (hybrid: a user turn is never triaged)"}
     threshold -->|"Yes"| lite_send
     threshold -->|"No"| is_hybrid{"ROUTE_MODE is hybrid?"}
     is_hybrid -->|"Yes"| triage
@@ -71,7 +71,7 @@ Setting names in the diagram drop the `THETARELAY_` prefix.
 |---|---|---|
 | `THETARELAY_ROUTE_MODE` | `hybrid` (`judge` for `openai/` frontier models) | Picks the routing mode: `hybrid`, `judge`, `triage`, `random`, `lite`, or `frontier`. |
 | `THETARELAY_LITE_MAX_REQUEST_CHARS` | `400000` | Sends requests larger than this character count to the frontier tier with no note. |
-| `THETARELAY_STAY_REQUESTS` | `0` | Sends this many requests after a failed tool result to the frontier tier with no note (`0` turns this rule off). |
+| `THETARELAY_STAY_REQUESTS` | `1` | Sends this many requests after a failed tool result to the frontier tier with no note (`0` turns this rule off). |
 | `THETARELAY_EASY_THRESHOLD` | `0.7` | Sends a request to the lite stage when the judge returns `p_easy` above this value. |
 | `THETARELAY_RANDOM_LITE_SHARE` | `0.5` | Sets the probability of sending a request to the lite stage in `random` mode. |
 | `THETARELAY_LITE_GUARD` | `off` | Checks lite replies before the stop check: `irreversible` drops malformed or irreversible tool calls, and `writes` also drops file-editing steps. |
@@ -89,7 +89,6 @@ For all settings and full details, see [Configuration](configuration.md).
 | Failed tool result within `STAY_REQUESTS` requests | `recent_failure (N requests ago)` |
 | `ROUTE_MODE` is `triage` (frontier answers or hands off to lite) | `triage` |
 | `ROUTE_MODE` is `random` (lite or frontier) | `random` |
-| Judge error or no answer | `judge_error` |
 | Judge picks lite (`p_easy > EASY_THRESHOLD`), or judge picks frontier in `judge` mode | `judge` |
 | Judge does not pick lite in `hybrid` mode and frontier triages (answers or hands off to lite) | `judge; triage` |
 

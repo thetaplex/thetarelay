@@ -112,6 +112,8 @@ def build(
     shadow_usd = sum(c for x in shadows if isinstance(c := x.get("cost_usd"), int | float))
 
     models = Counter(r.get("model") for r in rows if r.get("tier") == "frontier")
+    if not models:  # all-lite log: fall back to the configured frontier model
+        models = Counter(r.get("frontier_model") for r in rows if r.get("frontier_model"))
     model = frontier_model or (models.most_common(1)[0][0] if models else None)
     price_error = None
     source = "given" if prices is not None else None
@@ -138,6 +140,14 @@ def build(
         )
     saving = 1 - actual / estimate if estimate else None
     return {
+        "headline": _headline(
+            tiers,
+            actual,
+            estimate,
+            saving,
+            len(rows),
+            Counter(r.get("model") for r in rows if r.get("tier") == "lite").most_common(1),
+        ),
         "tiers": tiers,
         "actual_usd": actual,
         "estimate_usd": estimate,
@@ -154,12 +164,40 @@ def build(
     }
 
 
+def _headline(
+    tiers: dict[str, dict[str, Any]],
+    actual: float,
+    estimate: float | None,
+    saving: float | None,
+    n: int,
+    lite_models: list[tuple[Any, int]],
+) -> str:
+    """One shareable sentence; empty for an empty log."""
+    if not n:
+        return ""
+
+    def usd(x: float) -> str:  # cents hide short sessions; show 4 decimals below $1
+        return f"${x:.2f}" if x >= 1 else f"${x:.4f}"
+
+    lite = tiers.get("lite", {}).get("requests", 0)
+    name = lite_models[0][0] if lite_models and lite_models[0][0] else "the lite model"
+    tail = f"{round(100 * lite / n)}% of requests on {name}, {n} request{'s' * (n != 1)}."
+    if estimate is None or saving is None:
+        return f"ThetaRelay: {usd(actual)} spent; all-frontier cost unknown (no prices), {tail}"
+    sign = "\u2212" if saving >= 0 else "+"
+    return (
+        f"ThetaRelay: {usd(actual)} instead of {usd(estimate)} all-frontier "
+        f"({sign}{abs(saving) * 100:.0f}%), {tail}"
+    )
+
+
 def _usd(x: float | None) -> str:
     return "n/a" if x is None else f"${x:.4f}"
 
 
 def format_text(r: dict[str, Any]) -> str:
-    out = ["tier      requests     input    cached  cache_wr    output  cost"]
+    out = [r["headline"]] if r["headline"] else []
+    out += ["tier      requests     input    cached  cache_wr    output  cost"]
     for name, t in sorted(r["tiers"].items()):
         out.append(
             f"{name:<9}{t['requests']:>9}{t['input_tokens']:>10}{t['cached_tokens']:>10}"

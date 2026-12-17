@@ -1,0 +1,89 @@
+# Benchmarks
+
+Results of ThetaRelay on SWE-bench Verified. Run date: 2026-12-15.
+
+## Method
+
+| Item | Value |
+|---|---|
+| Benchmark | [SWE-bench Verified](https://www.swebench.com/) |
+| Tasks | 60, chosen by `scripts/swebench_eval/select_tasks.py`: 18 of difficulty `<15 min fix`, 24 of `15 min - 1 hour`, 18 of `1-4 hours`, spread over repositories. The list is `scripts/swebench_eval/tasks_60.json`. |
+| Agent | [Pi](https://pi.dev/), one attempt per task |
+| Frontier model | Claude Opus 5.5 on Amazon Bedrock |
+| Lite model | Claude Haiku 5.5 on Amazon Bedrock |
+| Judge | The built-in logistic judge (`src/thetarelay/judge_weights.json`) |
+| Grading | The official `swebench` evaluation harness |
+| Cost | Token usage from each response (input, cache read, cache write, output) at the Bedrock list price per model; triage, stop-check and discarded lite calls included |
+
+## Arms
+
+| Arm | Setup | Settings |
+|---|---|---|
+| `opus` | Opus only | `THETARELAY_ROUTE_MODE=frontier` |
+| `thetarelay` | ThetaRelay with its defaults | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
+| `haiku` | Haiku only | `THETARELAY_ROUTE_MODE=lite` |
+
+## Results
+
+Easy, Medium and Hard are SWE-bench Verified's estimates of a person's fix time: `<15 min fix`
+(18 tasks), `15 min - 1 hour` (24) and `1-4 hours` (18).
+
+| Arm | Resolved | Resolved (Easy) | Resolved (Medium) | Resolved (Hard) | Total cost | Cost per task (95% CI) | Lite share of requests | Cache hit |
+|---|---|---|---|---|---:|---|---:|---:|
+| `opus` | 48/60 (80.0%) | 16/18 | 20/24 | 12/18 | $10.30 | $0.172 [0.126, 0.232] | 0.0% | 87.7% |
+| `thetarelay` | 44/60 (73.3%) | 15/18 | 20/24 | 9/18 | $7.89 | $0.131 [0.100, 0.170] | 38.7% | 80.8% |
+| `haiku` | 39/60 (65.0%) | 15/18 | 19/24 | 5/18 | $0.37 | $0.006 [0.005, 0.008] | 100.0% | 89.5% |
+
+## Paired comparisons
+
+Each comparison uses the same 60 tasks. Values are the difference of the first arm from the
+second. Intervals are 95% bootstrap intervals.
+
+| Comparison | Resolved | Cost per task |
+|---|---|---|
+| `thetarelay` vs `opus` | -6.7 pp [-17.1, +3.7] | -$0.040 (-23.4%) [-0.077, -0.015] |
+| `thetarelay` vs `haiku` | +8.3 pp [-1.3, +17.9] | +$0.125 [+0.095, +0.162] |
+
+What the intervals show:
+
+- With the default threshold (0.7), ThetaRelay costs about 23% less than Opus alone. The
+  difference in resolved tasks from Opus alone is not significant on 60 tasks.
+- By difficulty, ThetaRelay saves 12% on easy tasks ($0.071 against $0.081 per task), 13% on
+  medium tasks ($0.112 against $0.128) and 32% on hard tasks ($0.219 against $0.321). Hard tasks
+  are long, so each Haiku step there replaces an expensive Opus step. Most lost tasks are hard
+  too. With 18 to 24 tasks per group, none of these differences is significant on its own.
+
+Limits of these results:
+
+- The judge was trained on Opus routing decisions from these same 60 tasks, so the results
+  are not a held-out test.
+- The ThetaRelay run had a prompt-cache miss on the second request of each task, fixed after the run
+  (see the changelog). Without it, ThetaRelay would have cost less.
+
+## Where routing loses
+
+Tasks solved by Opus alone and not by `thetarelay`: `astropy__astropy-13398`,
+`django__django-14155`, `matplotlib__matplotlib-25479`, `pylint-dev__pylint-8898`,
+`pytest-dev__pytest-5787`, `sphinx-doc__sphinx-11510`, `sphinx-doc__sphinx-9229`.
+
+Tasks solved by `thetarelay` and not by Opus alone: `astropy__astropy-14369`,
+`scikit-learn__scikit-learn-14629`, `sphinx-doc__sphinx-8548`.
+
+## Reproduce
+
+Run these commands from a source checkout (see the [README](../../README.md#install)).
+The harness needs Docker, the `swebench` Python package (path in `SWEBENCH_PYTHON`), Pi and
+RTK. The default settings use Amazon Bedrock in `us-east-1`.
+
+```sh
+uv run python scripts/swebench_eval/run.py preflight
+uv run python scripts/swebench_eval/run.py run --tasks scripts/swebench_eval/tasks_60.json --arms opus,thetarelay,haiku
+uv run python scripts/swebench_eval/run.py grade --arms opus,thetarelay,haiku
+uv run python scripts/swebench_eval/run.py report --markdown report.md
+```
+
+`select_tasks.py` picks a new task list. The results of this page are in
+`scripts/swebench_eval/results/`. Grading pulls one Docker image of 5 to 10 GB per task; on a
+small disk, grade in batches with `--instance-ids`. To run on a temporary EC2 host, use
+`scripts/swebench_eval/aws_bench.py`: `up`, `bootstrap`, `link-bedrock --bedrock-profile
+<profile>`, `ssh "<command>"`, `sync` and `down`.

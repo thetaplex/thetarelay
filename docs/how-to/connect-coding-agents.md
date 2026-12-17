@@ -1,61 +1,47 @@
 # How to connect a coding agent
 
 Set the base URL of the agent to the proxy address. The default address is
-`http://127.0.0.1:8788`.
+`http://127.0.0.1:8788`. Start the proxy first, for example with
+`uvx thetarelay proxy --preset anthropic --debug`.
 
-ThetaRelay sends the frontier key (`OPENROUTER_API_KEY` or `THETARELAY_FRONTIER_API_KEY`) to
-the frontier tier in place of the key of the agent. If neither variable is set, it sends the
-key of the agent. It never sends a key to the lite tier.
+| Agent | API | Page |
+|---|---|---|
+| Claude Code | Anthropic Messages | [Claude Code](claude-code.md) |
+| OpenCode | OpenAI Chat Completions | [OpenCode](opencode.md) |
+| Cursor | OpenAI Chat Completions | [Cursor](cursor.md) |
+| Aider | OpenAI Chat Completions | [Aider](aider.md) |
+| Pi | OpenAI Chat Completions | [Pi](set-up-pi.md) |
 
-## Agents that use the Anthropic Messages API
+Setups for the proxy itself:
 
-Examples: Claude Code, Pi, OpenCode with an Anthropic provider.
+- [Anthropic API](use-anthropic-api.md): `--preset anthropic`
+- [OpenRouter](use-openrouter.md)
+- [Amazon Bedrock](use-amazon-bedrock.md)
 
-1. Set the base URL. Do not add `/v1`:
+## Paths
 
-   ```sh
-   export ANTHROPIC_BASE_URL=http://127.0.0.1:8788
-   ```
+- Anthropic Messages API: set the base URL without `/v1`, for example `http://127.0.0.1:8788`.
+- OpenAI Chat Completions API: set the base URL with `/v1`, for example
+  `http://127.0.0.1:8788/v1`.
 
-2. Start the agent.
+## Keys
 
-## Agents that use the OpenAI Chat Completions API
+`THETARELAY_FRONTIER_API_KEY` is the key for the frontier tier. If it is empty, ThetaRelay uses
+a key that depends on the provider:
 
-Examples: OpenCode, Pi, Aider and Cursor with an OpenAI provider.
+- Anthropic API: the key of the agent. With `--preset anthropic`, the lite tier uses
+  `ANTHROPIC_API_KEY`.
+- Amazon Bedrock: `AWS_BEARER_TOKEN_BEDROCK`, AWS environment variables, or the AWS credential
+  chain.
+- Other URLs (OpenRouter): `OPENROUTER_API_KEY`, then the key of the agent.
 
-1. Set the base URL. Add `/v1`:
-
-   ```sh
-   export OPENAI_BASE_URL=http://127.0.0.1:8788/v1
-   ```
-
-2. Start the agent.
-
-## Mix Amazon Bedrock with a local lite model
-
-You can point the frontier tier at Amazon Bedrock and the lite tier at local Ollama. Install the
-`bedrock` extra if you use an AWS profile (`aws login` or `aws sso login`). You do not need the
-extra if you use `AWS_BEARER_TOKEN_BEDROCK` or `AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`.
-
-```sh
-export THETARELAY_FRONTIER_BASE_URL=https://bedrock-runtime.us-east-1.amazonaws.com
-export THETARELAY_FRONTIER_MODEL=us.anthropic.claude-opus-5-5-v1:0
-export THETARELAY_LITE_BASE_URL=http://127.0.0.1:11434
-export THETARELAY_LITE_MODEL=qwen3:8b
-export THETARELAY_LITE_MAX_REQUEST_CHARS=128000
-thetarelay proxy --debug
-```
+ThetaRelay never sends the key of the agent to the lite tier.
 
 ## Make sure that routing works
 
 1. Start the proxy with `--debug`.
 2. Send one request from the agent.
 3. Make sure that the proxy prints a line with `→ lite` or `→ frontier`.
-4. Show the request counts:
-
-   ```sh
-   curl http://127.0.0.1:8788/stats
-   ```
 
 The model name that the agent sends has no effect. ThetaRelay replaces it with the model of the
 tier.
