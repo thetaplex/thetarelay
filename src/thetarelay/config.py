@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from typing import Literal
 from urllib.parse import urlparse
 
-from .bedrock import is_bedrock_url, is_openai_frontier_model
+from .bedrock import is_openai_frontier_model
 
 ANTHROPIC_URL = "https://api.anthropic.com"
 ANTHROPIC_VERSION = "2023-06-01"
@@ -28,6 +28,10 @@ class ConfigError(ValueError):
 
 def is_anthropic_url(url: str) -> bool:
     return urlparse(url).hostname == "api.anthropic.com"
+
+
+def is_openrouter_url(url: str) -> bool:
+    return urlparse(url).hostname == "openrouter.ai"
 
 
 def _env(name: str, default: str) -> str:
@@ -188,11 +192,7 @@ class RouterConfig:
             frontier_base_url=frontier_base_url,
             frontier_model=frontier_model,
             frontier_api_key=_env("THETARELAY_FRONTIER_API_KEY", "")
-            or (
-                ""
-                if is_bedrock_url(frontier_base_url) or is_anthropic_url(frontier_base_url)
-                else _env("OPENROUTER_API_KEY", "")
-            ),
+            or (_env("OPENROUTER_API_KEY", "") if is_openrouter_url(frontier_base_url) else ""),
             easy_threshold=_env_float("THETARELAY_EASY_THRESHOLD", cls.easy_threshold),
             stay_requests=_env_int("THETARELAY_STAY_REQUESTS", cls.stay_requests),
             route_mode=mode,

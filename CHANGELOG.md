@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- The frontier tier uses `OPENROUTER_API_KEY` only for `openrouter.ai` URLs; before, any other frontier URL got the OpenRouter key in place of the agent's own key.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added

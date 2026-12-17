@@ -77,3 +77,19 @@ def test_startup_names_the_built_in_judge(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     assert "judge:    built-in (logistic," in _startup(monkeypatch, capsys)
+
+
+def test_openrouter_key_used_for_openrouter_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("THETARELAY_PRESET", raising=False)
+    monkeypatch.delenv("THETARELAY_FRONTIER_API_KEY", raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or")
+    monkeypatch.setenv("THETARELAY_FRONTIER_BASE_URL", "https://openrouter.ai/api")
+    assert RouterConfig.from_env().frontier_api_key == "sk-or"
+
+
+def test_openrouter_key_not_used_for_custom_url(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("THETARELAY_PRESET", raising=False)
+    monkeypatch.delenv("THETARELAY_FRONTIER_API_KEY", raising=False)
+    monkeypatch.setenv("OPENROUTER_API_KEY", "sk-or")
+    monkeypatch.setenv("THETARELAY_FRONTIER_BASE_URL", "http://127.0.0.1:8800")
+    assert RouterConfig.from_env().frontier_api_key == ""
