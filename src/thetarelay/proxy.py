@@ -10,6 +10,7 @@ import json
 import logging
 import os
 import random
+import re
 import sys
 import time
 from collections import Counter
@@ -40,9 +41,17 @@ _PATHS = {"anthropic": "/v1/messages", "openai": "/v1/chat/completions"}
 
 
 TRIAGE_NOTE = (
-    "[Router note] A smaller, cheaper model ({model}) can take your next "
-    "step instead of you. If it can do the next step correctly, reply with exactly <EASY/> and "
-    "nothing else. Otherwise ignore this note and continue as you normally would."
+    "[Router note] Before acting, decide who takes your next step. A smaller, cheaper model "
+    "({model}) is available. If it can do the next step correctly (for example running a command "
+    "whose result you will review, a simple read or search, an edit you have already worked out, "
+    "or the final summary), reply with only <EASY>the instruction for it</EASY>: one or two "
+    "sentences naming the tool to call and its exact arguments, or the content of the final "
+    "reply. It takes that step and you review the result on your next turn. Otherwise take the "
+    "step yourself."
+)
+LITE_HINT_NOTE = (
+    "[Router note] The model that leads this task chose you for the next step. "
+    "Do exactly this, using your tools: "
 )
 STOP_NOTE = (
     "[Router note] A smaller, cheaper model ({model}) took the next step and replied without "
@@ -51,7 +60,9 @@ STOP_NOTE = (
     "else, and its reply is sent instead. Otherwise ignore this note and continue as you "
     "normally would."
 )
-_EASY = "<EASY/>"
+_EASY_PREFIXES = ("<EASY/>", "<EASY>")
+_EASY_HINT_RE = re.compile(r"<EASY>(.*?)</EASY>", re.DOTALL)
+_EASY_HINT_MAX_CHARS = 2000
 
 
 def _with_triage_note(
@@ -71,7 +82,7 @@ def _with_triage_note(
         while msgs and isinstance(msgs[-1], dict) and msgs[-1].get("role") == "system":
             tail.append(msgs.pop())
         tail.reverse()
-    note = note.format(model=cfg.lite_model)
+    note = note.replace("{model}", cfg.lite_model)
     if not msgs:
         return [{"role": "user", "content": note}, *tail]
     last = msgs[-1]
@@ -133,6 +144,8 @@ def _outbound(
     if tier == "lite":
         out["model"] = cfg.lite_model
         bedrock = is_bedrock_url(cfg.lite_base_url)
+        if note:
+            out["messages"] = _with_triage_note(cfg, body, provider, note)
         # The client's credentials never go to the lite tier; it gets its own key, if any.
         hdrs = {
             k: v
@@ -147,7 +160,8 @@ def _outbound(
                 else:
                     out["reasoning_effort"] = "none"
             _auth(hdrs, cfg.lite_base_url, cfg.lite_api_key)
-            _mark_cache(body, out)
+            if not note:
+                _mark_cache(body, out)
         return cfg.lite_base_url + _PATHS[provider], out, hdrs
     out["model"] = cfg.frontier_model
     bedrock = is_bedrock_url(cfg.frontier_base_url)
@@ -289,11 +303,30 @@ def _shadow(provider: str, frontier_raw: bytes, status: int, lite_raw: bytes) ->
 
 
 def _text_verdict(text: str) -> bool | None:
-    """True: the reply is <EASY/>. False: it is not. None: too short to tell."""
+    """True: the reply starts with <EASY/> or <EASY>. False: it does not. None: too short."""
     t = text.lstrip()
-    if len(t) >= len(_EASY):
-        return t.startswith(_EASY)
-    return None if _EASY.startswith(t) else False
+    if t.startswith(_EASY_PREFIXES):
+        return True
+    return None if any(tag.startswith(t) for tag in _EASY_PREFIXES) else False
+
+
+def _easy_hint(text: str) -> str:
+    """Return the stripped instruction inside <EASY>...</EASY>, capped at 2000 chars, or ''."""
+    match = _EASY_HINT_RE.search(text)
+    return match.group(1).strip()[:_EASY_HINT_MAX_CHARS] if match else ""
+
+
+def _reply_text(provider: str, data: dict[str, Any]) -> str:
+    """Text of the first text block (Anthropic) or message content (OpenAI)."""
+    if provider == "openai":
+        msg = ((data.get("choices") or [{}])[0] or {}).get("message") or {}
+        content = msg.get("content")
+        return content if isinstance(content, str) else ""
+    for block in data.get("content") or []:
+        if isinstance(block, dict) and block.get("type") == "text":
+            text = block.get("text")
+            return text if isinstance(text, str) else ""
+    return ""
 
 
 def _reply_is_easy(provider: str, data: dict[str, Any]) -> bool:
@@ -305,7 +338,7 @@ def _reply_is_easy(provider: str, data: dict[str, Any]) -> bool:
 
 
 class TriageSniffer:
-    """Reads the start of a frontier SSE stream until it shows whether the reply is <EASY/>.
+    """Reads a frontier SSE stream to see if the reply is easy, and collects the easy text.
 
     Reasoning and thinking deltas do not count; the first text or tool call decides.
     """
@@ -320,7 +353,7 @@ class TriageSniffer:
         lines = (self._partial + chunk).split(b"\n")
         self._partial = lines.pop()
         for line in lines:
-            if self.verdict is not None:
+            if self.verdict is False:
                 return
             if not line.startswith(b"data:"):
                 continue
@@ -335,22 +368,27 @@ class TriageSniffer:
         if self.provider == "openai":
             choice = (obj.get("choices") or [{}])[0] or {}
             delta = choice.get("delta") or {}
-            if delta.get("tool_calls"):
+            if delta.get("tool_calls") and self.verdict is None:
                 self.verdict = False
                 return
             self.text += delta.get("content") or ""
             done = bool(choice.get("finish_reason"))
         else:
             kind = obj.get("type")
-            if kind == "content_block_start" and obj["content_block"].get("type") == "tool_use":
+            if (
+                kind == "content_block_start"
+                and obj["content_block"].get("type") == "tool_use"
+                and self.verdict is None
+            ):
                 self.verdict = False
                 return
             delta = obj.get("delta") or {}
             if kind == "content_block_delta" and delta.get("type") == "text_delta":
                 self.text += delta.get("text", "")
             done = kind in ("message_delta", "message_stop")
-        verdict = _text_verdict(self.text) if self.text else None
-        self.verdict = verdict if verdict is not None or not done else False
+        if self.verdict is None:
+            verdict = _text_verdict(self.text) if self.text else None
+            self.verdict = verdict if verdict is not None or not done else False
 
     def finish(self) -> None:
         if self.verdict is None:
@@ -382,13 +420,13 @@ def _replay_headers(headers: httpx.Headers) -> dict[str, str]:
 
 async def _triage(
     upstream: httpx.Response, provider: str, stream: bool
-) -> tuple[bool, httpx.Response, dict[str, Any]]:
-    """Whether the frontier reply is <EASY/>. If not, a response that replays it whole.
+) -> tuple[bool, httpx.Response, dict[str, Any], str]:
+    """Whether the frontier reply is easy, its replay if not, usage, and any <EASY> hint.
 
-    An <EASY/> reply is read to the end, for its usage (it is only a few tokens).
+    An easy reply is read to the end, for its usage and hint (it is only a few tokens).
     """
     if upstream.status_code != 200:
-        return False, upstream, {}
+        return False, upstream, {}, ""
     if not stream:
         raw = await upstream.aread()
         await upstream.aclose()
@@ -397,11 +435,12 @@ async def _triage(
         except ValueError:
             data = {}
         if isinstance(data, dict) and _reply_is_easy(provider, data):
-            return True, upstream, _usage(provider, data)
+            hint = _easy_hint(_reply_text(provider, data))
+            return True, upstream, _usage(provider, data), hint
         replay = httpx.Response(
             200, headers=_replay_headers(upstream.headers), stream=httpx.ByteStream(raw)
         )
-        return False, replay, {}
+        return False, replay, {}, ""
     sniffer, usage, head = TriageSniffer(provider), StreamUsage(), []
     chunks = upstream.aiter_bytes()
     async for chunk in chunks:
@@ -411,15 +450,16 @@ async def _triage(
         if sniffer.verdict is False:
             stream_ = _Replay(head, chunks, upstream)
             replay = httpx.Response(200, headers=_replay_headers(upstream.headers), stream=stream_)
-            return False, replay, {}
+            return False, replay, {}, ""
     await upstream.aclose()
     sniffer.finish()
     if sniffer.verdict:
-        return True, upstream, _usage(provider, {"usage": usage.usage})
+        hint = _easy_hint(sniffer.text)
+        return True, upstream, _usage(provider, {"usage": usage.usage}), hint
     done = httpx.Response(
         200, headers=_replay_headers(upstream.headers), stream=httpx.ByteStream(b"".join(head))
     )
-    return False, done, {}
+    return False, done, {}, ""
 
 
 class StreamUsage:
@@ -706,12 +746,13 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             )
 
         triaged: httpx.Response | None = None
+        triage_hint = ""
         if decision.triage:
             url, out_body, hdrs = _outbound(
                 cfg, body, in_headers, "frontier", provider, TRIAGE_NOTE
             )
             try:
-                easy, triaged, triage_usage = await _triage(
+                easy, triaged, triage_usage, hint = await _triage(
                     await send("frontier", url, out_body, hdrs, triage=True),
                     provider,
                     record["stream"],
@@ -721,13 +762,17 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             if triaged.status_code == 200:
                 record["triage_verdict"] = "easy" if easy else "did_step"
             if easy:
-                # The frontier model hands the step over; the lite tier gets the original body.
+                # The frontier model hands the step over; attach its hint as a note if present.
                 triaged = None
                 record["triage_cost_usd"] = triage_usage.get("cost_usd")
                 record["triage_cached_tokens"] = triage_usage.get("cached_tokens")
                 record["triage_cache_write_tokens"] = triage_usage.get("cache_write_tokens")
+                if hint:
+                    record["triage_hint"] = hint
+                    triage_hint = hint
                 decision.tier = "lite"
-                url, out_body, hdrs = _outbound(cfg, body, in_headers, "lite", provider)
+                lite_note = LITE_HINT_NOTE + hint if hint else None
+                url, out_body, hdrs = _outbound(cfg, body, in_headers, "lite", provider, lite_note)
                 record.update(tier="lite", model=out_body["model"])
                 route_headers.update(
                     {"x-thetarelay-tier": "lite", "x-thetarelay-model": out_body["model"]}
@@ -739,7 +784,9 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
         lite_raw: bytes | None = None  # a lite reply held back while the frontier decides
         lite_headers = httpx.Headers()
         try:
-            upstream = triaged or await send(decision.tier, url, out_body, hdrs)
+            upstream = triaged or await send(
+                decision.tier, url, out_body, hdrs, triage=bool(triage_hint)
+            )
             if can_fall_back and upstream.status_code >= 500:
                 escalation = "lite_failed"
                 await upstream.aclose()
@@ -774,7 +821,7 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             # it is just the final wrap-up and the lite reply goes out; otherwise it continues.
             url, out_body, hdrs = _outbound(cfg, body, in_headers, "frontier", provider, STOP_NOTE)
             try:
-                done, confirmed, stop_usage = await _triage(
+                done, confirmed, stop_usage, _ = await _triage(
                     await send("frontier", url, out_body, hdrs, triage=True),
                     provider,
                     record["stream"],

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Triage hands over an instruction: the frontier model answers `<EASY>…</EASY>` with what the lite model should do, and the lite model gets it as a router note at the end of its request. `<EASY/>` still works. The turn log gains `triage_hint`.
+
 ### Security
 
 - The frontier tier uses `OPENROUTER_API_KEY` only for `openrouter.ai` URLs; before, any other frontier URL got the OpenRouter key in place of the agent's own key.

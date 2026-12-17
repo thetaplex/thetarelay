@@ -21,7 +21,9 @@ from thetarelay.proxy import (
     STOP_NOTE,
     TRIAGE_NOTE,
     StreamUsage,
+    _easy_hint,
     _guard,
+    _text_verdict,
     _with_triage_note,
     create_app,
 )
@@ -542,12 +544,80 @@ async def test_triage_easy_goes_to_lite_with_the_original_body(tmp_path: Path) -
     assert f_body["messages"][-2]["content"] == [
         {"type": "text", "text": "app tests", "cache_control": {"type": "ephemeral"}}
     ]
-    assert "<EASY/>" in f_body["messages"][-1]["content"]
+    assert "<EASY>" in f_body["messages"][-1]["content"]
     assert "cache_control" not in f_body  # no top-level marker: it would land on the note
     assert l_body["messages"] == TOOL_RUN["messages"]  # the lite tier never sees the note
     assert "authorization" not in l_headers
     line = json.loads((tmp_path / "turns.jsonl").read_text().splitlines()[0])
     assert line["triage_cost_usd"] == 0.002
+    assert "triage_hint" not in line
+
+
+@pytest.mark.asyncio
+async def test_triage_easy_hint_is_passed_to_lite_and_logged(tmp_path: Path) -> None:
+    hint = "Call Read with file_path src/x.py"
+    reply = {
+        "content": [{"type": "text", "text": f"<EASY>{hint}</EASY>"}],
+        "usage": {"cost": 0.002},
+    }
+    app, calls = _triage_app(tmp_path, json.dumps(reply).encode())
+    resp = await _post(app, AFTER_TOOL)
+    assert resp.headers["x-thetarelay-tier"] == "lite"
+    _, (l_url, l_body, l_headers) = calls
+    assert "local.test" in l_url
+    assert "x-api-key" not in l_headers
+    assert "authorization" not in l_headers
+    assert l_body["thinking"] == {"type": "disabled"}
+    assert "cache_control" not in l_body
+    last_user = l_body["messages"][-1]
+    assert last_user["role"] == "user"
+    assert last_user["content"][-1]["type"] == "text"
+    note = last_user["content"][-1]["text"]
+    assert note.startswith("[Router note] The model that leads")
+    assert hint in note
+    assert last_user["content"][-2]["cache_control"] == MARK
+    line = json.loads((tmp_path / "turns.jsonl").read_text().splitlines()[-1])
+    assert line["triage_verdict"] == "easy"
+    assert line["triage_hint"] == hint
+
+
+@pytest.mark.asyncio
+async def test_triage_streamed_easy_hint_is_passed_to_lite(tmp_path: Path) -> None:
+    hint = 'Call bash with {"command": "pytest -q"}'
+    easy = _sse(
+        {"choices": [{"delta": {"reasoning": "simple"}}]},
+        {"choices": [{"delta": {"content": "<EAS"}}]},
+        {"choices": [{"delta": {"content": "Y>Call bash with "}}]},
+        {"choices": [{"delta": {"content": '{"command": "pytest -q"}</EASY>'}}]},
+        {"choices": [{"delta": {}, "finish_reason": "stop"}]},
+        {"choices": [], "usage": {"cost": 0.003}},
+    )
+    app, calls = _triage_app(tmp_path, easy, "text/event-stream")
+    resp = await _post_openai(app, {**TOOL_RUN, "stream": True})
+    assert resp.headers["x-thetarelay-tier"] == "lite"
+    assert len(calls) == 2
+    l_body = calls[1][1]
+    note = l_body["messages"][-1]["content"]
+    assert note.startswith("[Router note] The model that leads")
+    assert hint in note
+    assert "cache_control" not in l_body
+    line = json.loads((tmp_path / "turns.jsonl").read_text().splitlines()[-1])
+    assert line["triage_hint"] == hint
+
+
+def test_triage_verdict_and_easy_hint() -> None:
+    assert _text_verdict("<EAS") is None
+    assert _text_verdict("<EASY") is None
+    assert _text_verdict("<EASY/") is None
+    assert _text_verdict("<EASY>") is True
+    assert _text_verdict("<EASY/>") is True
+    assert _text_verdict("  <EASY>do x</EASY>") is True
+    assert _text_verdict("Sure") is False
+    assert _easy_hint("<EASY> run tests </EASY>") == "run tests"
+    assert _easy_hint("<EASY>line 1\nline 2</EASY>") == "line 1\nline 2"
+    assert _easy_hint("<EASY/>") == ""
+    assert _easy_hint("<EASY>unclosed") == ""
+    assert len(_easy_hint(f"<EASY>{'x' * 2500}</EASY>")) == 2000
 
 
 @pytest.mark.asyncio
@@ -669,7 +739,7 @@ async def test_triage_anthropic_format_keeps_client_cache_markers(tmp_path: Path
     # The note is one more block in the last user message; the client's marker is untouched.
     assert sent[-1]["content"][:-1] == body["messages"][-1]["content"]
     assert sent[-1]["content"][-1]["type"] == "text"
-    assert "<EASY/>" in sent[-1]["content"][-1]["text"]
+    assert "<EASY>" in sent[-1]["content"][-1]["text"]
 
 
 @pytest.mark.asyncio
@@ -737,7 +807,7 @@ async def test_triage_marks_the_cache_for_openai_models_too(tmp_path: Path) -> N
     assert sent["messages"][-2]["content"] == [
         {"type": "text", "text": "app tests", "cache_control": {"type": "ephemeral"}}
     ]
-    assert "<EASY/>" in sent["messages"][-1]["content"]
+    assert "<EASY>" in sent["messages"][-1]["content"]
 
 
 def _anth(calls: list[tuple[str, str, dict[str, Any]]], result_ids: list[str]) -> dict[str, Any]:
