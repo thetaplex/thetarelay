@@ -33,7 +33,8 @@ a key that depends on the provider:
   `ANTHROPIC_API_KEY`.
 - Amazon Bedrock: `AWS_BEARER_TOKEN_BEDROCK`, AWS environment variables, or the AWS credential
   chain.
-- Other URLs (OpenRouter): `OPENROUTER_API_KEY`, then the key of the agent.
+- OpenRouter: `OPENROUTER_API_KEY`, then the key of the agent.
+- Other URLs: the key of the agent.
 
 ThetaRelay never sends the key of the agent to the lite tier.
 

@@ -42,7 +42,7 @@ The lite tier takes the easy requests. It can be a local server (Ollama) or a ho
 |---|---|---|
 | `THETARELAY_FRONTIER_BASE_URL` | `https://openrouter.ai/api` | Base URL without `/v1`. Examples: `https://api.anthropic.com`, `https://openrouter.ai/api` or `https://bedrock-runtime.<region>.amazonaws.com`. |
 | `THETARELAY_FRONTIER_MODEL` | `anthropic/claude-opus-5.5` | Model for hard requests. |
-| `THETARELAY_FRONTIER_API_KEY` | Empty | Key sent as `Authorization: Bearer`. For non-Bedrock URLs, ThetaRelay falls back to `OPENROUTER_API_KEY` and then the key of the agent. For Amazon Bedrock URLs, ThetaRelay uses `AWS_BEARER_TOKEN_BEDROCK` or AWS SigV4 credentials (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or your AWS profile with `thetarelay[bedrock]`). |
+| `THETARELAY_FRONTIER_API_KEY` | Empty | Key sent as `Authorization: Bearer`. For non-Bedrock URLs, ThetaRelay falls back to `OPENROUTER_API_KEY` only for `openrouter.ai` URLs, otherwise to the key of the agent. For Amazon Bedrock URLs, ThetaRelay uses `AWS_BEARER_TOKEN_BEDROCK` or AWS SigV4 credentials (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or your AWS profile with `thetarelay[bedrock]`). |
 
 ## Judge
 
