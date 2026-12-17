@@ -9,8 +9,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Security
 
 - The frontier tier uses `OPENROUTER_API_KEY` only for `openrouter.ai` URLs; before, any other frontier URL got the OpenRouter key in place of the agent's own key.
+
 ### Fixed
 
+- Messages with the `system` role inside the conversation (Claude Code adds them for hook output and status updates) no longer count as the user's turn, which made the next step skip triage.
+- Triage and stop checks keep a trailing `system` message at the end of the conversation, as the Anthropic API requires; before, those requests failed with status 400.
 - Triaged and stop-checked replies from a frontier tier that compresses its responses (the Anthropic API) no longer fail mid-stream with a decoding error, which made agents retry each step.
 
 ## [0.3.0] - 2026-12-17

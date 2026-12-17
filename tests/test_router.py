@@ -17,7 +17,14 @@ import pytest
 
 from thetarelay import router
 from thetarelay.config import RouterConfig
-from thetarelay.proxy import STOP_NOTE, StreamUsage, _guard, create_app
+from thetarelay.proxy import (
+    STOP_NOTE,
+    TRIAGE_NOTE,
+    StreamUsage,
+    _guard,
+    _with_triage_note,
+    create_app,
+)
 from thetarelay.router import (
     _failure,
     events,
@@ -2299,3 +2306,61 @@ async def test_user_turn_goes_to_frontier_without_a_note(tmp_path: Path, mode: s
     assert resp.headers["x-thetarelay-tier"] == "frontier"
     body = next(b for u, b, *_ in calls if "frontier.test" in u)
     assert "Router note" not in json.dumps(body)
+
+
+def test_events_skips_system_messages_only_in_anthropic_format() -> None:
+    body: dict[str, Any] = {"messages": [{"role": "system", "content": "hook output"}]}
+    assert events(body, "anthropic") == []
+    # OpenAI system messages are the system prompt; the judge was trained with them counted.
+    assert [e.kind for e in events(body, "openai")] == ["user"]
+
+
+@pytest.mark.asyncio
+async def test_trailing_system_message_is_not_a_user_turn(tmp_path: Path) -> None:
+    app, _ = _app(tmp_path, None, route_mode="triage")
+    body: dict[str, Any] = {
+        **EASY,
+        "messages": [
+            {"role": "user", "content": "ls"},
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "tool_use", "id": "t1", "name": "bash", "input": {"command": "ls"}}
+                ],
+            },
+            {
+                "role": "user",
+                "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "a.py"}],
+            },
+            {"role": "system", "content": "The user hasn't heard from you in a while"},
+        ],
+    }
+    resp = await _post(app, body)
+    assert resp.headers["x-thetarelay-reason"] != "user_turn"
+    assert resp.headers["x-thetarelay-reason"] == "triage"
+
+
+def test_triage_note_keeps_trailing_system_message_last() -> None:
+    system_msg = {"role": "system", "content": "status note"}
+    body: dict[str, Any] = {
+        "messages": [
+            {"role": "user", "content": "ls"},
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "tool_use", "id": "t1", "name": "bash", "input": {"command": "ls"}}
+                ],
+            },
+            {
+                "role": "user",
+                "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "a.py"}],
+            },
+            system_msg,
+        ]
+    }
+    sent = _with_triage_note(RouterConfig(), body, "anthropic", TRIAGE_NOTE)
+    assert sent[-1] == system_msg
+    assert sent[-2]["role"] == "user"
+    last_block = sent[-2]["content"][-1]
+    assert last_block["type"] == "text"
+    assert last_block["text"].startswith("[Router note]")
