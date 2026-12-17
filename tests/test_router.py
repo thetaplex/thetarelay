@@ -2301,15 +2301,11 @@ async def test_user_turn_goes_to_frontier_without_a_note(tmp_path: Path, mode: s
     assert "Router note" not in json.dumps(body)
 
 
-@pytest.mark.parametrize("provider", ["anthropic", "openai"])
-def test_events_skips_system_and_developer_messages(provider: str) -> None:
-    body: dict[str, Any] = {
-        "messages": [
-            {"role": "system", "content": "hook output"},
-            {"role": "developer", "content": "Follow the repo rules."},
-        ]
-    }
-    assert events(body, provider) == []
+def test_events_skips_system_messages_only_in_anthropic_format() -> None:
+    body: dict[str, Any] = {"messages": [{"role": "system", "content": "hook output"}]}
+    assert events(body, "anthropic") == []
+    # OpenAI system messages are the system prompt; the judge was trained with them counted.
+    assert [e.kind for e in events(body, "openai")] == ["user"]
 
 
 @pytest.mark.asyncio
