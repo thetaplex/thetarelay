@@ -65,9 +65,15 @@ def _with_triage_note(
     models need it too: without it, GPT-6.1 Terra reused only the system prompt.
     """
     msgs = list(body.get("messages") or [])
+    tail: list[Any] = []
+    if provider == "anthropic":
+        # Anthropic requires a system message to precede an assistant message or end the array.
+        while msgs and isinstance(msgs[-1], dict) and msgs[-1].get("role") == "system":
+            tail.append(msgs.pop())
+        tail.reverse()
     note = note.format(model=cfg.lite_model)
     if not msgs:
-        return [{"role": "user", "content": note}]
+        return [{"role": "user", "content": note}, *tail]
     last = msgs[-1]
     blocks = (
         [{"type": "text", "text": last["content"]}]
@@ -82,7 +88,7 @@ def _with_triage_note(
         msgs[-1] = {**last, "content": [*blocks, {"type": "text", "text": note}]}
     else:
         msgs.append({"role": "user", "content": note})
-    return msgs
+    return msgs + tail
 
 
 def _mark_cache(body: dict[str, Any], out: dict[str, Any]) -> None:
