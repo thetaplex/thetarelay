@@ -151,6 +151,10 @@ def events(body: dict[str, Any], provider: str) -> list[Event]:
         if not isinstance(msg, dict):
             continue
         role, content = msg.get("role"), msg.get("content")
+        # Claude Code adds hook output and status notes as system messages: not the user's words.
+        # OpenAI system messages stay: they are the system prompt the judge was trained with.
+        if provider == "anthropic" and role == "system":
+            continue
         if provider == "openai":
             if role == "tool":
                 text = _text(content)

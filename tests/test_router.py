@@ -2299,3 +2299,39 @@ async def test_user_turn_goes_to_frontier_without_a_note(tmp_path: Path, mode: s
     assert resp.headers["x-thetarelay-tier"] == "frontier"
     body = next(b for u, b, *_ in calls if "frontier.test" in u)
     assert "Router note" not in json.dumps(body)
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+def test_events_skips_system_and_developer_messages(provider: str) -> None:
+    body: dict[str, Any] = {
+        "messages": [
+            {"role": "system", "content": "hook output"},
+            {"role": "developer", "content": "Follow the repo rules."},
+        ]
+    }
+    assert events(body, provider) == []
+
+
+@pytest.mark.asyncio
+async def test_trailing_system_message_is_not_a_user_turn(tmp_path: Path) -> None:
+    app, _ = _app(tmp_path, None, route_mode="triage")
+    body: dict[str, Any] = {
+        **EASY,
+        "messages": [
+            {"role": "user", "content": "ls"},
+            {
+                "role": "assistant",
+                "content": [
+                    {"type": "tool_use", "id": "t1", "name": "bash", "input": {"command": "ls"}}
+                ],
+            },
+            {
+                "role": "user",
+                "content": [{"type": "tool_result", "tool_use_id": "t1", "content": "a.py"}],
+            },
+            {"role": "system", "content": "The user hasn't heard from you in a while"},
+        ],
+    }
+    resp = await _post(app, body)
+    assert resp.headers["x-thetarelay-reason"] != "user_turn"
+    assert resp.headers["x-thetarelay-reason"] == "triage"
