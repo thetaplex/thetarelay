@@ -2,7 +2,8 @@
 
 ThetaRelay is tested to reduce cost with one setup: **Claude Opus 5.5** as the frontier model
 and **Claude Haiku 5.5** as the lite model. The benchmarks ran on Amazon Bedrock. In our
-test, this setup cost 32% less than Opus alone, with the same results.
+test on SWE-bench Verified (60 tasks), this setup cost 23% less than Opus alone. It resolved
+44 tasks, and Opus alone resolved 48. On 60 tasks, this difference is not significant.
 
 For the measured results, see [Benchmarks](benchmarks.md).
 

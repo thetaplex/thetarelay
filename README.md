@@ -12,11 +12,11 @@ A one-file bug fix, so every step went to Haiku. On real tasks the saving is sma
 
 SWE-bench Verified, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bedrock, Pi agent:
 
-| Setup | Resolved | Resolved (Easy) | Resolved (Medium) | Resolved (Hard) | Cost per task |
-|---|---|---|---|---|---|
-| Opus only | 48/60 | 16/18 | 20/24 | 12/18 | $0.172 |
-| ThetaRelay | 44/60 | 15/18 | 20/24 | 9/18 | $0.131 (-23%) |
-| Haiku only | 39/60 | 15/18 | 19/24 | 5/18 | $0.006 |
+| Setup | Resolved | Resolved (Easy) | Resolved (Medium) | Resolved (Hard) | Cost per task | Cache hit |
+|---|---|---|---|---|---|---|
+| Opus only | 48/60 | 16/18 | 20/24 | 12/18 | $0.172 | 87.7% |
+| ThetaRelay | 44/60 | 15/18 | 20/24 | 9/18 | $0.131 (-23%) | 80.8% |
+| Haiku only | 39/60 | 15/18 | 19/24 | 5/18 | $0.006 | 89.5% |
 
 Easy, Medium and Hard are SWE-bench's estimates of a person's fix time: under 15 minutes, 15
 minutes to 1 hour, and 1 to 4 hours. The cost saving is significant. The difference in resolved
