@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- The tested-models page said routing cost 32% less than Opus alone with the same results; the benchmark shows 23% less and 4 fewer resolved tasks. The README benchmark table shows the prompt-cache hit rate.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
