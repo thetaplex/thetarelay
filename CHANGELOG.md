@@ -6,9 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-17
+
 ### Added
 
 - Triage hands over an instruction: the frontier model answers `<EASY>…</EASY>` with what the lite model should do, and the lite model gets it as a router note at the end of its request. `<EASY/>` still works. The turn log gains `triage_hint`.
+
+### Changed
+
+- The triage note asks the frontier model to decide who takes the next step and to name the step for the lite model. The published benchmark ran with the previous note.
 
 ### Security
 
@@ -86,7 +92,8 @@ First release.
 - `thetarelay judge`: ask the judge about one step.
 - Optional Headroom compression middleware (`thetarelay[headroom]`).
 
-[Unreleased]: https://github.com/thetaplex/thetarelay/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/thetaplex/thetarelay/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/thetaplex/thetarelay/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/thetaplex/thetarelay/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/thetaplex/thetarelay/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/thetaplex/thetarelay/releases/tag/v0.1.0
