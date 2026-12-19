@@ -1,3 +1,4 @@
 results/
+results-*/
 .aws-state.json
 .ssh/

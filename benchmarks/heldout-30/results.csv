@@ -1,0 +1,61 @@
+instance_id,repo,difficulty,arm,resolved,cost_usd,wall_seconds,requests,lite_requests,lite_share,frontier_input_uncached,frontier_cache_read,frontier_cache_write,frontier_output
+psf__requests-1724,psf/requests,<15 min fix,opus,False,0.143513,47.7,14,0,0.000,30,101259,9647,3093
+psf__requests-1724,psf/requests,<15 min fix,thetarelay,False,0.072745,31.3,8,2,0.250,734,38687,2416,1599
+pytest-dev__pytest-7521,pytest-dev/pytest,<15 min fix,opus,True,0.067258,45.1,6,0,0.000,14,22365,5599,1431
+pytest-dev__pytest-7521,pytest-dev/pytest,<15 min fix,thetarelay,True,0.064947,51.7,10,4,0.400,914,29810,1445,1096
+django__django-11433,django/django,<15 min fix,opus,True,0.081739,53.3,8,0,0.000,18,26355,5797,1999
+django__django-11433,django/django,<15 min fix,thetarelay,True,0.067341,28.5,7,0,0.000,736,24275,2772,1978
+sympy__sympy-15875,sympy/sympy,<15 min fix,opus,True,0.072830,59.5,6,0,0.000,14,16966,4300,2063
+sympy__sympy-15875,sympy/sympy,<15 min fix,thetarelay,True,0.048791,41.6,6,3,0.500,368,8759,903,1071
+scikit-learn__scikit-learn-14983,scikit-learn/scikit-learn,<15 min fix,opus,True,0.065449,43.6,4,0,0.000,10,12320,5319,1520
+scikit-learn__scikit-learn-14983,scikit-learn/scikit-learn,<15 min fix,thetarelay,True,0.044495,21.5,4,1,0.250,368,10264,2011,981
+sphinx-doc__sphinx-9591,sphinx-doc/sphinx,<15 min fix,opus,True,0.068037,49.0,6,0,0.000,14,22455,6513,1237
+sphinx-doc__sphinx-9591,sphinx-doc/sphinx,<15 min fix,thetarelay,True,0.035244,29.7,6,2,0.333,370,15655,1162,606
+astropy__astropy-14995,astropy/astropy,<15 min fix,opus,True,0.082305,55.9,4,0,0.000,10,12937,6367,2018
+astropy__astropy-14995,astropy/astropy,<15 min fix,thetarelay,True,0.079538,49.0,7,3,0.429,190,19546,2808,1627
+pydata__xarray-6461,pydata/xarray,<15 min fix,opus,True,0.055766,50.7,6,0,0.000,14,16654,4178,1321
+pydata__xarray-6461,pydata/xarray,<15 min fix,thetarelay,True,0.033480,28.1,5,2,0.400,368,8150,758,639
+pylint-dev__pylint-4970,pylint-dev/pylint,<15 min fix,opus,True,0.091120,53.5,10,0,0.000,22,39792,6138,2205
+pylint-dev__pylint-4970,pylint-dev/pylint,<15 min fix,thetarelay,True,0.125443,57.7,13,3,0.231,1462,44223,5285,3093
+matplotlib__matplotlib-21568,matplotlib/matplotlib,15 min - 1 hour,opus,True,0.114322,70.8,8,0,0.000,18,39034,7838,2843
+matplotlib__matplotlib-21568,matplotlib/matplotlib,15 min - 1 hour,thetarelay,True,0.057890,29.1,4,1,0.250,368,9108,2127,1254
+pytest-dev__pytest-7571,pytest-dev/pytest,15 min - 1 hour,opus,True,0.073979,43.3,6,0,0.000,14,19863,5925,1680
+pytest-dev__pytest-7571,pytest-dev/pytest,15 min - 1 hour,thetarelay,True,0.073467,28.0,8,2,0.250,914,18176,3514,1747
+django__django-11206,django/django,15 min - 1 hour,opus,True,0.104005,54.3,8,0,0.000,18,27839,7354,2607
+django__django-11206,django/django,15 min - 1 hour,thetarelay,True,0.068155,33.6,8,2,0.250,554,20861,2106,1425
+sympy__sympy-15976,sympy/sympy,15 min - 1 hour,opus,True,0.123674,52.3,6,0,0.000,14,26501,10635,2695
+sympy__sympy-15976,sympy/sympy,15 min - 1 hour,thetarelay,True,0.091137,32.4,7,2,0.286,552,20821,4915,1714
+scikit-learn__scikit-learn-13124,scikit-learn/scikit-learn,15 min - 1 hour,opus,True,0.114706,63.6,8,0,0.000,18,52531,9480,2315
+scikit-learn__scikit-learn-13124,scikit-learn/scikit-learn,15 min - 1 hour,thetarelay,True,0.069418,38.5,5,1,0.200,550,25165,2945,1496
+sphinx-doc__sphinx-10466,sphinx-doc/sphinx,15 min - 1 hour,opus,True,0.076617,56.6,7,0,0.000,16,25864,5647,1809
+sphinx-doc__sphinx-10466,sphinx-doc/sphinx,15 min - 1 hour,thetarelay,True,0.027862,19.6,4,1,0.250,368,10982,564,642
+astropy__astropy-7671,astropy/astropy,15 min - 1 hour,opus,True,0.072905,43.2,5,0,0.000,12,17723,5845,1673
+astropy__astropy-7671,astropy/astropy,15 min - 1 hour,thetarelay,True,0.052120,28.6,6,3,0.500,368,10037,1699,1016
+pydata__xarray-7229,pydata/xarray,15 min - 1 hour,opus,False,0.245606,129.6,15,0,0.000,32,113674,11635,7112
+pydata__xarray-7229,pydata/xarray,15 min - 1 hour,thetarelay,False,0.218614,100.1,13,2,0.154,1644,76879,6912,6323
+pylint-dev__pylint-7080,pylint-dev/pylint,15 min - 1 hour,opus,True,0.304996,99.7,13,0,0.000,28,211435,21910,6266
+pylint-dev__pylint-7080,pylint-dev/pylint,15 min - 1 hour,thetarelay,True,0.371686,128.0,16,0,0.000,2374,285627,9811,11111
+matplotlib__matplotlib-20826,matplotlib/matplotlib,15 min - 1 hour,opus,True,0.185191,131.1,10,0,0.000,22,73664,11819,4722
+matplotlib__matplotlib-20826,matplotlib/matplotlib,15 min - 1 hour,thetarelay,True,0.140754,225.7,8,1,0.125,916,37802,5297,4235
+pytest-dev__pytest-7236,pytest-dev/pytest,15 min - 1 hour,opus,True,0.113953,55.7,8,0,0.000,18,38208,7884,2823
+pytest-dev__pytest-7236,pytest-dev/pytest,15 min - 1 hour,thetarelay,True,0.106881,50.6,14,7,0.500,916,32516,4514,2251
+django__django-11149,django/django,15 min - 1 hour,opus,True,0.137816,81.6,8,0,0.000,18,44227,9414,3465
+django__django-11149,django/django,15 min - 1 hour,thetarelay,True,0.128276,67.0,10,2,0.200,918,46078,4480,3401
+sympy__sympy-16597,sympy/sympy,1-4 hours,opus,False,0.202001,1221.8,10,0,0.000,22,37246,12992,5557
+sympy__sympy-16597,sympy/sympy,1-4 hours,thetarelay,False,0.090821,238.8,10,4,0.400,374,22803,5227,1347
+sphinx-doc__sphinx-9461,sphinx-doc/sphinx,1-4 hours,opus,True,0.390646,561.9,23,0,0.000,48,260402,18216,10589
+sphinx-doc__sphinx-9461,sphinx-doc/sphinx,1-4 hours,thetarelay,True,0.245220,93.6,14,3,0.214,1104,84220,13618,6300
+django__django-15957,django/django,1-4 hours,opus,True,0.353440,124.3,16,0,0.000,34,150364,16508,10428
+django__django-15957,django/django,1-4 hours,thetarelay,True,0.176508,60.9,10,2,0.200,1278,49785,8152,4372
+sympy__sympy-12489,sympy/sympy,1-4 hours,opus,True,0.142274,91.4,9,0,0.000,20,52825,9747,3498
+sympy__sympy-12489,sympy/sympy,1-4 hours,thetarelay,True,0.104818,81.3,10,6,0.600,370,23244,3121,1725
+django__django-10554,django/django,1-4 hours,opus,True,0.253067,105.6,12,0,0.000,26,91436,12782,7388
+django__django-10554,django/django,1-4 hours,thetarelay,False,0.117938,71.6,11,4,0.364,1044,36666,4372,2486
+sympy__sympy-14248,sympy/sympy,1-4 hours,opus,True,0.312921,144.6,17,0,0.000,36,129923,15345,9081
+sympy__sympy-14248,sympy/sympy,1-4 hours,thetarelay,True,0.209196,150.0,17,7,0.412,742,74165,11243,5159
+django__django-11885,django/django,1-4 hours,opus,True,0.228917,113.9,10,0,0.000,22,91290,13848,6026
+django__django-11885,django/django,1-4 hours,thetarelay,True,0.212617,73.6,10,1,0.100,1280,89685,13192,4515
+django__django-11400,django/django,1-4 hours,opus,True,0.207289,114.9,13,0,0.000,28,74064,11128,5894
+django__django-11400,django/django,1-4 hours,thetarelay,True,0.153453,59.8,9,2,0.222,916,30165,5447,4378
+django__django-12325,django/django,1-4 hours,opus,True,0.163217,97.7,12,0,0.000,26,52876,9200,4585
+django__django-12325,django/django,1-4 hours,thetarelay,True,0.118652,52.4,10,1,0.100,1280,34248,3631,3374

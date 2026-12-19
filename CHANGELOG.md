@@ -6,9 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A held-out benchmark on 30 SWE-bench Verified tasks. With routing, Pi solved 26 tasks instead
+  of 27 and cut the cost by 26.7% per task. See `benchmarks/heldout-30/` for data and patches.
+
+### Changed
+
+- The benchmark reference leads with the held-out run and keeps the earlier results for comparison.
+
 ### Fixed
 
-- The tested-models page said routing cost 32% less than Opus alone with the same results; the benchmark shows 23% less and 4 fewer resolved tasks. The README benchmark table shows the prompt-cache hit rate.
+- The tested-models page said routing cost 32% less than Opus alone with the same results. The
+  earlier benchmark ran on 60 tasks and showed 23% less and 4 fewer resolved tasks. Its README
+  table shows the fraction of input tokens read from the cache.
 
 ## [0.4.0] - 2026-12-17
 
