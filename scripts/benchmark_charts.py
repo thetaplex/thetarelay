@@ -90,7 +90,7 @@ def dollars(v, _pos=None):
 
 def chart_cost_per_task():
     fig = new_fig()
-    fig.subplots_adjust(top=0.78, bottom=0.16, left=0.30, right=0.96)
+    fig.subplots_adjust(top=0.78, bottom=0.16, left=0.40, right=0.96)
     ax = fig.add_subplot(111)
     style(ax)
 
@@ -126,7 +126,10 @@ def chart_cost_per_task():
     ax.set_ylim(-0.5, 1.5)
     ax.set_yticks(ys)
     ax.set_yticklabels(
-        [f"Opus only  ·  {SOLVED_OPUS}/30 solved", f"ThetaRelay  ·  {SOLVED_TR}/30 solved"],
+        [
+            f"Opus only  ·  {SOLVED_OPUS}/30 solved",
+            f"ThetaRelay (Opus + Haiku)  ·  {SOLVED_TR}/30 solved",
+        ],
         fontsize=20,
         color=PRIMARY,
     )
@@ -195,12 +198,12 @@ def chart_per_task_cost():
     ax.grid(axis="y", color=GRID, linewidth=0.6)
     ax.set_axisbelow(True)
     ax.set_xlabel("Opus only, cost per task", color=MUTED, fontsize=16, labelpad=12)
-    ax.set_ylabel("ThetaRelay, cost per task", color=MUTED, fontsize=16, labelpad=12)
+    ax.set_ylabel("ThetaRelay (Opus + Haiku), cost per task", color=MUTED, fontsize=16, labelpad=12)
 
     header(
         fig,
         f"Cheaper on {N_CHEAPER} of 30 tasks",
-        "Each dot is one task. Below the line, routing cost less than Opus alone. "
+        "Each dot is one task. Below the line, ThetaRelay (Opus + Haiku) cost less than Opus only. "
         "Hollow: solved by Opus only.",
     )
     save(fig, "per-task-cost.png")
@@ -241,7 +244,7 @@ def chart_lite_share():
     header(
         fig,
         "Haiku takes the routine steps",
-        "27% of all requests went to Haiku. Hard steps stayed on Opus.",
+        "ThetaRelay (Opus + Haiku): 27% of all requests went to Haiku. Hard steps stayed on Opus.",
     )
     save(fig, "lite-share-by-step.png")
 
