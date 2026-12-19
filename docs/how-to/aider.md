@@ -1,6 +1,6 @@
 # How to use Aider with ThetaRelay
 
-Aider uses the OpenAI Chat Completions API (`POST /v1/chat/completions`).
+Aider uses the API for OpenAI Chat Completions (`POST /v1/chat/completions`).
 
 ## Prerequisites
 
@@ -32,4 +32,4 @@ with `→ lite` or `→ frontier`.
 ## See your savings
 
 Set `THETARELAY_TURN_LOG=turns.jsonl` when you start the proxy, then run
-`thetarelay report turns.jsonl`. See [Check your savings](check-your-savings.md).
+`uvx thetarelay report turns.jsonl`. See [Check your savings](check-your-savings.md).

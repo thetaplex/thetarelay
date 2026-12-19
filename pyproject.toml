@@ -1,7 +1,7 @@
 [project]
 name = "thetarelay"
 version = "0.4.0"
-description = "Routing proxy for coding agents: a local judge sends easy requests to a lite model (local or hosted) and hard ones to a frontier model"
+description = "Save frontier models for the hard steps. Route routine coding-agent requests to cheaper or local models and keep prompt prefixes reusable."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
@@ -12,7 +12,10 @@ keywords = [
     "coding-agent",
     "headroom",
     "claude-code",
+    "cursor",
+    "aider",
     "opencode",
+    "prompt-caching",
     "ollama",
     "anthropic",
     "bedrock",

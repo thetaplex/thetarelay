@@ -28,15 +28,17 @@ flowchart TD
     coin -->|"No"| frontier
     is_random -->|"No (judge or hybrid)"| judge["Ask judge (modes judge and hybrid)"]
 
-    judge --> threshold{"p_easy #gt; EASY_THRESHOLD? (hybrid: a user turn is never triaged)"}
+    judge --> threshold{"p_easy #gt; EASY_THRESHOLD?"}
     threshold -->|"Yes"| lite_send
     threshold -->|"No"| is_hybrid{"ROUTE_MODE is hybrid?"}
-    is_hybrid -->|"Yes"| triage
+    is_hybrid -->|"Yes"| hybrid_user{"Last message is the user's own?"}
+    hybrid_user -->|"Yes"| frontier
+    hybrid_user -->|"No"| triage
     is_hybrid -->|"No (judge)"| frontier
 
-    triage --> triage_easy{"Reply is only #lt;EASY/#gt;?"}
+    triage --> triage_easy{"Frontier delegates with #lt;EASY#gt; or #lt;EASY/#gt;?"}
     triage_easy -->|"No (does the step)"| reply
-    triage_easy -->|"Yes (drop reply, send original request without note)"| lite_send
+    triage_easy -->|"Yes (add the handoff instruction if present)"| lite_send
 
     subgraph lite_stage["Lite stage (from judge, random, or triage)"]
         lite_send["Send to lite server"] --> lite_err{"No answer, or status 5xx?"}
@@ -69,7 +71,7 @@ Setting names in the diagram drop the `THETARELAY_` prefix.
 
 | Setting | Default | Effect |
 |---|---|---|
-| `THETARELAY_ROUTE_MODE` | `hybrid` (`judge` for `openai/` frontier models) | Picks the routing mode: `hybrid`, `judge`, `triage`, `random`, `lite`, or `frontier`. |
+| `THETARELAY_ROUTE_MODE` | `hybrid` (`judge` for recognized OpenAI frontier IDs) | Picks the routing mode: `hybrid`, `judge`, `triage`, `random`, `lite`, or `frontier`. |
 | `THETARELAY_LITE_MAX_REQUEST_CHARS` | `400000` | Sends requests larger than this character count to the frontier tier with no note. |
 | `THETARELAY_STAY_REQUESTS` | `1` | Sends this many requests after a failed tool result to the frontier tier with no note (`0` turns this rule off). |
 | `THETARELAY_EASY_THRESHOLD` | `0.7` | Sends a request to the lite stage when the judge returns `p_easy` above this value. |
@@ -87,9 +89,10 @@ For all settings and full details, see [Configuration](configuration.md).
 | `ROUTE_MODE` is `frontier` | `forced_frontier` |
 | Request chars are more than `LITE_MAX_REQUEST_CHARS` | `too_large_for_lite` |
 | Failed tool result within `STAY_REQUESTS` requests | `recent_failure (N requests ago)` |
+| `ROUTE_MODE` is `triage` and the request ends with the user's own message | `user_turn` |
 | `ROUTE_MODE` is `triage` (frontier answers or hands off to lite) | `triage` |
 | `ROUTE_MODE` is `random` (lite or frontier) | `random` |
-| Judge picks lite (`p_easy > EASY_THRESHOLD`), or judge picks frontier in `judge` mode | `judge` |
+| Judge picks lite (`p_easy > EASY_THRESHOLD`) or picks frontier without triage | `judge` |
 | Judge does not pick lite in `hybrid` mode and frontier triages (answers or hands off to lite) | `judge; triage` |
 
 A fallback from the lite tier adds a suffix: `; lite_failed`, `; lite_stopped`, `; lite_malformed`, `; lite_irreversible` or `; lite_wrote` (see [HTTP API](http-api.md#response-headers)).

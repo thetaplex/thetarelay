@@ -1,7 +1,7 @@
 # How to use the Anthropic API
 
-Send both tiers to the Anthropic API. This is the quickest setup. It uses Claude Opus 5.5 for
-hard requests and Claude Haiku 5.5 for easy requests.
+Use the Anthropic preset to send both tiers to the Anthropic API. The table below lists the
+models for each tier.
 
 ## Prerequisites
 
@@ -13,14 +13,14 @@ hard requests and Claude Haiku 5.5 for easy requests.
 1. Start the proxy:
 
    ```sh
-   export ANTHROPIC_API_KEY=sk-ant-...
+   export ANTHROPIC_API_KEY='your-anthropic-api-key'
    uvx thetarelay proxy --preset anthropic
    ```
 
 2. Connect your agent. For Claude Code, in a second terminal:
 
    ```sh
-   export ANTHROPIC_API_KEY=sk-ant-...
+   export ANTHROPIC_API_KEY='your-anthropic-api-key'
    ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude
    ```
 
@@ -48,7 +48,7 @@ tier uses the key of the agent unless you set `THETARELAY_FRONTIER_API_KEY`.
 A `THETARELAY_*` variable you set wins over the preset:
 
 ```sh
-export THETARELAY_LITE_MODEL=<model id>
+export THETARELAY_LITE_MODEL='your-lite-model-id'
 ```
 
 To mix providers, set the base URL and model of one tier. See

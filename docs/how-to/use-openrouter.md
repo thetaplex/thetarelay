@@ -13,11 +13,12 @@ Opus 5.5 and Claude Haiku 5.5.
 1. Start the proxy:
 
    ```sh
-   export OPENROUTER_API_KEY=sk-or-...
+   export OPENROUTER_API_KEY='your-openrouter-api-key'
    export THETARELAY_LITE_API_KEY=$OPENROUTER_API_KEY
    uvx thetarelay proxy --debug
    ```
 
 2. Connect your agent. See [Connect a coding agent](connect-coding-agents.md).
 
-To see what routing saved, see [Check your savings](check-your-savings.md).
+To check estimated savings, see [Check your savings](check-your-savings.md). To keep your
+frontier model on OpenRouter and run a local lite model, see [Use Ollama](use-ollama.md).

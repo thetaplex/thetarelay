@@ -1,15 +1,17 @@
 # How to check your savings
 
-Use the turn log to see what routing cost and what the frontier model alone would have cost.
+Use the turn log to compare request counts, cache use and costs. The report estimates what the
+same requests would have cost on the frontier model alone.
 
-1. Set the path of the turn log, then start the proxy:
+1. Set the path of the turn log, then start the proxy with your usual provider settings:
 
    ```sh
    export THETARELAY_TURN_LOG=turns.jsonl
-   thetarelay proxy
+   uvx thetarelay proxy
    ```
 
-   The file contains prompt text. Keep it private.
+   Keep the log private. It can contain triage instructions, file paths or shell commands.
+   See [Turn log](../reference/http-api.md#turn-log).
 
 2. Use your coding agent through ThetaRelay as usual. See
    [How to connect a coding agent](connect-coding-agents.md).
@@ -17,47 +19,35 @@ Use the turn log to see what routing cost and what the frontier model alone woul
 3. Run the report:
 
    ```sh
-   thetarelay report turns.jsonl
+   uvx thetarelay report turns.jsonl
    ```
 
-4. Read the output. This example has one frontier request and two lite requests:
+4. Read the totals. The report lists requests and token counts for each tier. Use `--json` if
+   you want to read the same data in a script.
 
-   ```text
-   tier      requests     input    cached  cache_wr    output  cost
-   frontier         1     12000     10000         0       800  $0.0225
-   lite             2     41000         0         0       800  $0.0440
-   actual cost: $0.0665
-   frontier-only cost (estimate): $0.2475
-   Estimate: lite requests priced at anthropic/claude-opus-5.5 prices with the same token counts (input $5.00/M, output $25.00/M, cache read $0.50/M, cache write $6.25/M; source: OpenRouter)
-   saving: 73.1% (estimate)
-   reasons:
-     judge: 3
-     triage: 1
-   ```
-
-   - `actual cost` is the cost that the provider reported, summed over all requests.
-   - `frontier-only cost (estimate)` is the cost if the frontier model did every request.
-   - `saving` is the difference between the two, as a percentage.
-   - With shadow routing on, a `shadow requests` line shows what the shadows cost. That money
-     labels steps; it is not in the actual cost or the saving.
+   - `actual cost` adds up the dollar amounts in the log. It counts missing costs as zero.
+   - `saving` compares that total to the `frontier-only cost (estimate)`.
+   - `shadow requests` lists shadow cost separately. It is not in the routing total.
 
 ## The estimate is a guide
 
-ThetaRelay prices each lite request at the frontier prices with the same token counts. The
-frontier model can use a different number of tokens, and its cache can behave differently. Use
-the saving as a guide, not as a bill.
+**Check for missing costs.** OpenRouter can report costs in dollars. Anthropic and Amazon
+Bedrock report counts of tokens but not costs. The report does not price those calls for you.
+If the report counts a billed call as zero, use your provider's usage data to check spend.
+
+The frontier-only estimate prices the lite replies at frontier rates. It uses the token counts
+from the routed run, not the result of a second run. The frontier model may use a different
+number of tokens. It may also read more or fewer tokens from the cache. For a measured comparison, see
+[Benchmarks](../reference/benchmarks.md).
 
 ## Use the report offline
 
-Give the prices yourself, in USD per million tokens. `--offline` stops the price lookup:
+Give the prices yourself. The units are USD for one million tokens. `--offline` stops the price lookup:
 
 ```sh
-thetarelay report turns.jsonl --offline --price-input 5 --price-output 25
+uvx thetarelay report turns.jsonl --offline --price-input 5 --price-output 25
 ```
 
 Add `--price-cache-read` and `--price-cache-write` if you know them. Without them, ThetaRelay
-uses the input price. If you give no prices with `--offline`, the estimate and the saving are
-`n/a`.
-
-A local lite server reports no cost. ThetaRelay counts those requests as cost 0 and prints
-the number of them.
+uses the input price. These prices change the frontier-only estimate, not the reported cost.
+If you give no prices with `--offline`, the estimate and the saving are `n/a`.
