@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import importlib.util
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from unittest.mock import Mock
 
 import pytest
 
@@ -299,3 +301,23 @@ def test_bench_host_ip_and_qwen4_arm(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("BENCH_HOST_IP", "host.docker.internal")
     assert run.docker_bridge_ip() == "host.docker.internal"
     assert run.ARMS["thetarelay-qwen4"]["THETARELAY_LITE_MODEL"] == "qwen4-35b-a3b"
+
+
+def test_rtk_init_does_not_read_from_terminal(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rtk = tmp_path / "bin" / "rtk"
+    rtk.parent.mkdir()
+    rtk.touch()
+    monkeypatch.setattr(run, "BENCH_TOOLS", tmp_path)
+    monkeypatch.setattr(run, "os", Mock(environ={}))
+    monkeypatch.setattr(run.shutil, "which", lambda _: str(rtk))
+    monkeypatch.setattr(run.tempfile, "mkdtemp", lambda **_: str(tmp_path / "home"))
+    invoke = Mock()
+    monkeypatch.setattr(run.subprocess, "run", invoke)
+
+    run._make_pi_home("http://127.0.0.1:8788", "openai-completions")
+
+    init = invoke.call_args_list[0]
+    assert init.args == ([str(rtk), "init", "-g", "--agent", "pi"],)
+    assert init.kwargs.get("stdin") == subprocess.DEVNULL
