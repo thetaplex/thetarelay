@@ -43,6 +43,14 @@ Easy, Medium and Hard are SWE-bench Verified's estimates of a person's fix time:
 | `opus` | 27/30 (90.0%) | 8/9 | 11/12 | 8/9 | $4.65 | $0.155 [0.123, 0.189] | 130.5 [71.3, 225.8] | 61.5 | 0.0% | 86.8% |
 | `thetarelay` | 26/30 (86.7%) | 8/9 | 11/12 | 7/9 | $3.41 | $0.114 [0.089, 0.142] | 66.7 [49.2, 87.8] | 51.2 | 27.4% | 78.8% |
 
+![Mean cost per task: Opus only $0.155, ThetaRelay $0.114, with 95% confidence intervals](../assets/cost-per-task.png)
+
+![Per-task cost, Opus only against ThetaRelay; ThetaRelay is cheaper on 28 of 30 tasks](../assets/per-task-cost.png)
+
+![Share of turns sent to Haiku by step type: final replies 73%, commands 61%, edits 24%, reads 8%, irreversible commands 0%](../assets/lite-share-by-step.png)
+
+`scripts/benchmark_charts.py` makes these charts from `benchmarks/heldout-30/results.csv`.
+
 One task, `sympy__sympy-16597`, explains about half of the difference in mean time. It took
 about 20 minutes on Opus alone and 4 minutes with routing. The medians are less sensitive to
 that task.

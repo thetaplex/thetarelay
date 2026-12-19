@@ -1,0 +1,49 @@
+<svg width="1280" height="640" viewBox="0 0 1280 640" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0d1117"/>
+      <stop offset="1" stop-color="#151b23"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f59e0b"/>
+      <stop offset="0.55" stop-color="#f97316"/>
+      <stop offset="1" stop-color="#ef4444"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#1c2430" stroke-width="1"/>
+    </pattern>
+    <filter id="glow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="18" result="blur"/>
+      <feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <rect width="1280" height="640" fill="url(#bg)"/>
+  <rect width="1280" height="640" fill="url(#grid)" opacity="0.55"/>
+  <circle cx="1160" cy="60" r="150" fill="#f59e0b" opacity="0.07" filter="url(#glow)"/>
+  <rect x="0" y="0" width="10" height="640" fill="url(#accent)"/>
+
+  <g font-family="Helvetica Neue, Helvetica, Arial, sans-serif">
+    <text x="80" y="132" font-size="80" font-weight="700" fill="#f0f6fc" letter-spacing="-1">ThetaRelay</text>
+    <text x="80" y="206" font-size="34" fill="#c9d1d9">Cut your coding agent's API bill by a quarter.</text>
+    <text x="80" y="256" font-size="29" fill="#8b949e">Easy steps go to Haiku. Hard steps stay on Opus.</text>
+
+    <g>
+      <rect x="80" y="316" width="512" height="164" rx="16" fill="#161b22" stroke="#30363d" stroke-width="1.5"/>
+      <text x="112" y="358" font-size="21" font-weight="600" fill="#8b949e" letter-spacing="1.5">OPUS ONLY</text>
+      <text x="112" y="424" font-size="52" font-weight="700" fill="#f0f6fc">$0.155</text>
+      <text x="112" y="458" font-size="24" fill="#8b949e">27/30 resolved · 86.8% cache</text>
+    </g>
+
+    <g>
+      <rect x="624" y="316" width="576" height="164" rx="16" fill="#0d2818" stroke="#238636" stroke-width="2"/>
+      <text x="656" y="358" font-size="21" font-weight="600" fill="#7ee787" letter-spacing="1.5">THETARELAY</text>
+      <text x="656" y="424" font-size="52" font-weight="700" fill="#f0f6fc">$0.114 <tspan font-size="27" font-weight="600" fill="#7ee787">-27%</tspan></text>
+      <text x="656" y="458" font-size="24" fill="#8b949e">26/30 resolved · 88.5% cache</text>
+    </g>
+
+    <text x="80" y="548" font-size="23" fill="#8b949e">30 held-out SWE-bench Verified tasks · Claude Opus 5.5 + Haiku 5.5 on Bedrock</text>
+    <text x="80" y="594" font-size="25" fill="#58a6ff" text-decoration="none" font-family="SF Mono, Menlo, monospace">github.com/thetaplex/thetarelay</text>
+    <text x="1200" y="594" text-anchor="end" font-size="21" fill="#8b949e">Apache-2.0</text>
+  </g>
+</svg>

@@ -10,6 +10,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A held-out benchmark on 30 SWE-bench Verified tasks. With routing, Pi solved 26 tasks instead
   of 27 and cut the cost by 26.7% per task. See `benchmarks/heldout-30/` for data and patches.
+- Charts of the held-out benchmark in `docs/reference/benchmarks.md`, made by
+  `scripts/benchmark_charts.py`.
+- `scripts/summarize_turns.py` prints summary tables from turn logs. It can also write a copy
+  without triage hints and shadow-call targets, for sharing.
 
 ### Changed
 
