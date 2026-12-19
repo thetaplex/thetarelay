@@ -15,4 +15,5 @@ htmlcov/
 .env.*
 !.env.example
 .serena/
+.sakana/
 *.ses

@@ -19,6 +19,9 @@ Cursor can send requests from its own servers. Those requests cannot reach your 
 ThetaRelay has no client authentication. Do not expose it through a public tunnel without
 authentication.
 
+Cursor plan models do not go through a custom base URL. The base URL applies only to your own
+API key, for chat models. So ThetaRelay cannot route Cursor subscription usage.
+
 ## Make sure that it works
 
 Start the proxy with `--debug` and send one request. Make sure that the proxy prints a line

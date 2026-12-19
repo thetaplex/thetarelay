@@ -16,9 +16,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The README and `docs/reference/benchmarks.md` now lead with the held-out run.
 - The README highlights the main features. The quickstart shows two routing examples.
   There are new guides for Ollama and shadow mode. The report docs explain missing costs.
+- The guide for Claude Code shows subscription login, API billing, or a mix of providers.
+- The OpenCode guide shows how to use a Claude subscription through Claude Agent. The other
+  agent guides say which subscription logins do not work.
 
 ### Fixed
 
+- Ignore `.sakana/` project-local state.
 - The tested-models page said routing cost 32% less than Opus alone with the same results. It
   now gives the measured 27% less and the one fewer resolved task.
 

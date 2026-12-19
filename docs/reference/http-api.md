@@ -19,6 +19,19 @@ Triage, stop checks and lite handoffs can add a router note. If the request has 
 the proxy puts one before the note instead. See [Prompt cache](../explanation/how-routing-works.md#prompt-cache)
 for cache boundaries, Bedrock and optional Headroom compression.
 
+## Authentication headers
+
+For an HTTP frontier, the proxy forwards the client's `Authorization` and `x-api-key` headers
+when it has no `THETARELAY_FRONTIER_API_KEY`. For OpenRouter, `OPENROUTER_API_KEY` supplies the
+frontier key if set. An explicit frontier key replaces the client's credentials. For the
+Anthropic API, the proxy also passes `anthropic-beta` and adds `anthropic-version` if missing.
+This can pass Claude Code's saved subscription login through to Anthropic. See
+[Claude Code setup](../how-to/claude-code.md#use-your-claude-subscription-for-the-frontier-tier).
+
+The proxy removes the client's `Authorization` and `x-api-key` headers before it sends a lite
+request. A hosted lite tier needs `THETARELAY_LITE_API_KEY`. Bedrock uses AWS credentials instead
+of the client's HTTP credentials.
+
 ## Response headers
 
 | Header | Value |

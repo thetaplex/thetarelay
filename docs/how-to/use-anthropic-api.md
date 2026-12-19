@@ -8,6 +8,9 @@ models for each tier.
 - [uv](https://docs.astral.sh/uv/getting-started/installation/)
 - An Anthropic API key
 
+This page uses API billing. To use a saved Claude Code subscription login for frontier requests,
+see [Claude Code subscription setup](claude-code.md#use-your-claude-subscription-for-the-frontier-tier).
+
 ## Steps
 
 1. Start the proxy:
@@ -24,8 +27,8 @@ models for each tier.
    ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude
    ```
 
-   The frontier tier sends the agent's own key, so Claude Code needs the API key too. Without
-   it, Claude Code uses its own login.
+   The frontier tier sends the agent's API key. This example uses the Anthropic API key in both
+   terminals. For the subscription login, follow the separate guide above.
 
    For other agents, see [Connect a coding agent](connect-coding-agents.md).
 

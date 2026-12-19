@@ -20,12 +20,13 @@ access. See the [Security policy](../../SECURITY.md#running-the-proxy).
 
 | Variable | Default | Description |
 |---|---|---|
-| `THETARELAY_PRESET` | Empty | `anthropic`: both tiers use the Anthropic API (`https://api.anthropic.com`), frontier model `claude-opus-5-5`, lite model `claude-haiku-5-5`. The lite key comes from `THETARELAY_LITE_API_KEY`, else `ANTHROPIC_API_KEY`; with neither, start-up fails. Any `THETARELAY_*` variable you set wins over the preset. Same as `thetarelay proxy --preset anthropic`. |
+| `THETARELAY_PRESET` | Empty | `anthropic`: both tiers use the Anthropic API (`https://api.anthropic.com`), frontier model `claude-opus-5-5`, lite model `claude-haiku-5-5`. This is for API-key billing. The lite key comes from `THETARELAY_LITE_API_KEY`, else `ANTHROPIC_API_KEY`; with neither, start-up fails. Any `THETARELAY_*` variable you set wins over the preset. Same as `thetarelay proxy --preset anthropic`. For a Claude subscription login, leave the preset and frontier key empty. See [Claude Code setup](../how-to/claude-code.md#use-your-claude-subscription-for-the-frontier-tier). |
 
-For `api.anthropic.com`, the proxy sends the key in `x-api-key`, not `Authorization: Bearer`.
-If the client sends no `anthropic-version`, the proxy sets it to `2023-06-01`. The frontier tier
-can use the agent's credentials if it has no key of its own. The proxy strips those headers
-for the lite tier.
+For `api.anthropic.com`, the proxy sends an API key in `x-api-key`, not `Authorization: Bearer`.
+If the client sends no `anthropic-version`, the proxy sets it to `2023-06-01`. With an empty
+`THETARELAY_FRONTIER_API_KEY`, the proxy forwards the agent's authentication headers. This can
+include Claude Code's saved subscription login. An explicit frontier key replaces those
+headers. The proxy strips `Authorization` and `x-api-key` before it sends a lite request.
 
 ## Lite tier
 
@@ -48,7 +49,7 @@ The lite tier takes the easy requests. It can be a local server (Ollama) or a ho
 |---|---|---|
 | `THETARELAY_FRONTIER_BASE_URL` | `https://openrouter.ai/api` | Base URL without `/v1`. Examples: `https://api.anthropic.com`, `https://openrouter.ai/api` or `https://bedrock-runtime.<region>.amazonaws.com`. |
 | `THETARELAY_FRONTIER_MODEL` | `anthropic/claude-opus-5.5` | Model for hard requests. |
-| `THETARELAY_FRONTIER_API_KEY` | Empty | Key sent as `Authorization: Bearer`. For non-Bedrock URLs, ThetaRelay falls back to `OPENROUTER_API_KEY` only for `openrouter.ai` URLs, otherwise to the key of the agent. For Amazon Bedrock URLs, ThetaRelay uses `AWS_BEARER_TOKEN_BEDROCK` or AWS SigV4 credentials (`AWS_ACCESS_KEY_ID` and `AWS_SECRET_ACCESS_KEY`, or your AWS profile with `thetarelay[bedrock]`). |
+| `THETARELAY_FRONTIER_API_KEY` | Empty | Frontier credential. On the Anthropic API, ThetaRelay sends this key as `x-api-key`. On other HTTP providers, it sends `Authorization: Bearer`. When empty, the proxy forwards the agent's authentication headers, except for Bedrock, which uses AWS credentials. For OpenRouter URLs only, the proxy uses `OPENROUTER_API_KEY` before the agent's key. |
 
 ## Routing
 

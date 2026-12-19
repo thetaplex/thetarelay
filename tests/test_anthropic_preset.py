@@ -79,3 +79,29 @@ def test_frontier_passthrough_and_own_key(monkeypatch: pytest.MonkeyPatch) -> No
     _, _, h = _outbound(cfg, {"messages": []}, hdrs, "frontier", "anthropic")
     assert h["x-api-key"] == "sk-front"
     assert "authorization" not in {k.lower() for k in h}
+
+
+def test_subscription_auth_passes_only_to_anthropic_frontier(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("THETARELAY_PRESET", "")
+    monkeypatch.setenv("THETARELAY_FRONTIER_BASE_URL", "https://api.anthropic.com")
+    monkeypatch.setenv("THETARELAY_LITE_BASE_URL", "http://127.0.0.1:11434")
+    monkeypatch.setenv("THETARELAY_LITE_MODEL", "qwen3:8b")
+    cfg = RouterConfig.from_env()
+    client_headers = {
+        "authorization": "Bearer subscription-session-token",
+        "anthropic-beta": "claude-code-20250219,oauth-2025-04-20",
+    }
+
+    _, _, frontier_headers = _outbound(
+        cfg, {"messages": []}, dict(client_headers), "frontier", "anthropic"
+    )
+    assert frontier_headers["authorization"] == "Bearer subscription-session-token"
+    assert frontier_headers["anthropic-beta"] == client_headers["anthropic-beta"]
+    assert "x-api-key" not in {k.lower() for k in frontier_headers}
+
+    _, _, lite_headers = _outbound(cfg, {"messages": []}, dict(client_headers), "lite", "anthropic")
+    assert "authorization" not in {k.lower() for k in lite_headers}
+    assert "x-api-key" not in {k.lower() for k in lite_headers}
+    assert "subscription-session-token" not in str(lite_headers)

@@ -3,7 +3,8 @@
 We measured savings with **Claude Opus 5.5** as the frontier model and **Claude Haiku 5.5**
 as the lite model, both on Amazon Bedrock. On 30 held-out tasks, routing cut the cost by 27%
 per task. Pi solved one fewer task. See [Benchmarks](benchmarks.md) for the method
-and limits.
+and limits. The cost uses Bedrock list prices. It does not measure Claude subscription costs
+or usage limits.
 
 With other models, routing can raise costs. Measure before you change models.
 
