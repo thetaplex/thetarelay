@@ -28,7 +28,7 @@ per-task results, grades, and sanitized turn logs.
 | Arm | Setup | Settings |
 |---|---|---|
 | `opus` | Opus only | `THETARELAY_ROUTE_MODE=frontier` |
-| `thetarelay` | Hybrid routing with two optional checks | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
+| `thetarelay` | ThetaRelay (Opus + Haiku): hybrid routing with two optional checks | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
 
 The quickstart uses the default guard settings (`THETARELAY_LITE_GUARD=off`,
 `THETARELAY_ESCALATE_ON_STOP=false`). The harness turns on both for the `thetarelay` arm.
@@ -42,6 +42,14 @@ Easy, Medium and Hard are SWE-bench Verified's estimates of a person's fix time:
 |---|---|---|---|---|---:|---|---:|---:|---:|---:|
 | `opus` | 27/30 (90.0%) | 8/9 | 11/12 | 8/9 | $4.65 | $0.155 [0.123, 0.189] | 130.5 [71.3, 225.8] | 61.5 | 0.0% | 86.8% |
 | `thetarelay` | 26/30 (86.7%) | 8/9 | 11/12 | 7/9 | $3.41 | $0.114 [0.089, 0.142] | 66.7 [49.2, 87.8] | 51.2 | 27.4% | 78.8% |
+
+![Mean cost per task: Opus only $0.155, ThetaRelay (Opus + Haiku) $0.114, with 95% confidence intervals](../assets/cost-per-task.png)
+
+![Per-task cost, Opus only against ThetaRelay (Opus + Haiku); ThetaRelay is cheaper on 28 of 30 tasks](../assets/per-task-cost.png)
+
+![ThetaRelay (Opus + Haiku): share of turns sent to Haiku by step type: final replies 73%, commands 61%, edits 24%, reads 8%, irreversible commands 0%](../assets/lite-share-by-step.png)
+
+`scripts/benchmark_charts.py` makes these charts from `benchmarks/heldout-30/results.csv`.
 
 One task, `sympy__sympy-16597`, explains about half of the difference in mean time. It took
 about 20 minutes on Opus alone and 4 minutes with routing. The medians are less sensitive to
@@ -90,7 +98,7 @@ The lite guard discarded 1 irreversible call. The stop check confirmed 22 stops 
 
 ### Where routing loses
 
-Opus alone solved `django__django-10554` and ThetaRelay did not. There were no wins in the
+Opus only solved `django__django-10554` and ThetaRelay (Opus + Haiku) did not. There were no wins in the
 other direction. That task is in the hard group, where the saving was largest.
 
 ## Earlier run (not held out)
@@ -112,7 +120,7 @@ the trade-off on a larger task set and includes a Haiku-only arm.
 | Arm | Setup | Settings |
 |---|---|---|
 | `opus` | Opus only | `THETARELAY_ROUTE_MODE=frontier` |
-| `thetarelay` | Hybrid routing with two optional checks | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
+| `thetarelay` | ThetaRelay (Opus + Haiku): hybrid routing with two optional checks | `hybrid`, `THETARELAY_EASY_THRESHOLD=0.7`, `THETARELAY_LITE_GUARD=irreversible`, `THETARELAY_ESCALATE_ON_STOP=true` |
 | `haiku` | Haiku only | `THETARELAY_ROUTE_MODE=lite` |
 
 ### Results
@@ -132,8 +140,8 @@ the trade-off on a larger task set and includes a Haiku-only arm.
 
 What the intervals show:
 
-- With the default threshold (0.7), ThetaRelay costs about 23% less than Opus alone. The
-  difference in resolved tasks from Opus alone is not significant on 60 tasks.
+- With the default threshold (0.7), ThetaRelay (Opus + Haiku) costs about 23% less than Opus
+  only. The difference in resolved tasks from Opus only is not significant on 60 tasks.
 - Most of the saving and most of the lost tasks are in the hard group. The differences by
   difficulty are not significant on their own.
 
