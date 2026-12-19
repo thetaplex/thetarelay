@@ -1,6 +1,6 @@
 [project]
 name = "thetarelay"
-version = "0.4.0"
+version = "0.5.0"
 description = "Save frontier models for the hard steps. Route routine coding-agent requests to cheaper or local models and keep prompt prefixes reusable."
 readme = "README.md"
 license = "Apache-2.0"

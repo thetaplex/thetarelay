@@ -1,6 +1,6 @@
 # Known limitations
 
-This list applies to version 0.4.0. Date of last check: 2026-12-19.
+This list applies to version 0.5.0. Date of last check: 2026-12-19.
 
 | Limitation | Effect |
 |---|---|
