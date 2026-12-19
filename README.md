@@ -10,7 +10,9 @@ Cut your coding agent's model bill by about a fifth: easy steps go to Haiku, har
 
 A one-file bug fix, so every step went to Haiku. On real tasks the saving is smaller; see below.
 
-SWE-bench Verified, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bedrock, Pi agent:
+Earlier SWE-bench Verified run, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bedrock,
+Pi agent. The judge's training used the same task list. For the follow-up on separate tasks,
+see the [30-task held-out benchmark](docs/reference/benchmarks.md#held-out-run).
 
 | Setup | Resolved | Resolved (Easy) | Resolved (Medium) | Resolved (Hard) | Cost per task | Cache hit |
 |---|---|---|---|---|---|---|
