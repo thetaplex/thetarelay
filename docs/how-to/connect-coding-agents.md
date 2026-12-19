@@ -17,12 +17,16 @@ Setups for the proxy itself:
 - [Anthropic API](use-anthropic-api.md): `--preset anthropic`
 - [OpenRouter](use-openrouter.md)
 - [Amazon Bedrock](use-amazon-bedrock.md)
+- [Ollama for the lite tier](use-ollama.md)
 
 ## Paths
 
 - Anthropic Messages API: set the base URL without `/v1`, for example `http://127.0.0.1:8788`.
-- OpenAI Chat Completions API: set the base URL with `/v1`, for example
+- OpenAI Chat Completions: set the base URL with `/v1`, for example
   `http://127.0.0.1:8788/v1`.
+
+Use upstream servers that support your agent's API and tool calls. ThetaRelay does not offer
+the OpenAI Responses API.
 
 ## Keys
 
@@ -36,7 +40,8 @@ a key that depends on the provider:
 - OpenRouter: `OPENROUTER_API_KEY`, then the key of the agent.
 - Other URLs: the key of the agent.
 
-ThetaRelay never sends the key of the agent to the lite tier.
+ThetaRelay removes the agent's `Authorization` and `x-api-key` headers on lite requests. It
+still sends the conversation and tools to the lite provider.
 
 ## Make sure that routing works
 

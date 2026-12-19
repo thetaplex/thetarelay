@@ -4,82 +4,82 @@
 [![PyPI](https://img.shields.io/pypi/v/thetarelay)](https://pypi.org/p/thetarelay)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
 
-Cut your coding agent's model bill by about a fifth: easy steps go to Haiku, hard ones stay on Opus.
+**Not every coding-agent step needs your most expensive model.**
 
-![Claude Code fixes a bug through ThetaRelay; each step goes to Haiku, and the report shows the cost against Opus only](docs/assets/demo.gif)
+ThetaRelay is a local proxy for coding agents. It sends easy steps to a cheaper hosted or local
+model and keeps hard steps on your frontier model.
 
-A one-file bug fix, so every step went to Haiku. On real tasks the saving is smaller; see below.
+[Quickstart](#quickstart) · [Agents and providers](#agents-and-providers) · [Benchmarks](#benchmarks)
 
-Earlier SWE-bench Verified run, 60 tasks, Claude Opus 5.5 and Claude Haiku 5.5 on Amazon Bedrock,
-Pi agent. The judge's training used the same task list. For the follow-up on separate tasks,
-see the [30-task held-out benchmark](docs/reference/benchmarks.md#held-out-run).
+## Features
 
-| Setup | Resolved | Resolved (Easy) | Resolved (Medium) | Resolved (Hard) | Cost per task | Cache hit |
-|---|---|---|---|---|---|---|
-| Opus only | 48/60 | 16/18 | 20/24 | 12/18 | $0.172 | 87.7% |
-| ThetaRelay | 44/60 | 15/18 | 20/24 | 9/18 | $0.131 (-23%) | 80.8% |
-| Haiku only | 39/60 | 15/18 | 19/24 | 5/18 | $0.006 | 89.5% |
-
-Easy, Medium and Hard are SWE-bench's estimates of a person's fix time: under 15 minutes, 15
-minutes to 1 hour, and 1 to 4 hours. The cost saving is significant. The difference in resolved
-tasks from Opus only is not. Most of the saving, and most of the lost tasks, are on hard tasks.
-See [Benchmarks](docs/reference/benchmarks.md).
-
-If ThetaRelay saves you money, star the repo: it helps other people find it.
+- **Route each step.** The built-in judge runs in the proxy, not on a separate model server.
+  In hybrid mode, the frontier model can answer or [hand off an instruction](docs/explanation/how-routing-works.md#the-decision).
+- **Reuse the prompt cache.** Routing keeps [prompt prefixes](docs/explanation/how-routing-works.md#prompt-cache)
+  reusable. Cache hits depend on the provider and model.
+- **Mix providers.** Pair a hosted frontier model with [local Ollama](docs/how-to/use-ollama.md)
+  or a second hosted model. The lite tier does not get the agent's API key.
+- **Fall back to the frontier model.** After a tool failure, the next step goes to the
+  frontier tier. Requests that are too large go to the frontier tier too.
+  [Optional checks](docs/explanation/how-routing-works.md#fallbacks-and-optional-checks)
+  can reject a lite reply or ask the frontier model to confirm a stop.
+- **Try a lite model on real requests.** Use [shadow mode](docs/how-to/compare-in-shadow-mode.md)
+  to compare the tools both models would call. The agent does not receive the lite reply.
+- **See what gets routed.** Use debug logs, `/stats`, or the [turn log and cost report](docs/how-to/check-your-savings.md).
+- **Compress requests if you need to.** [Headroom](docs/reference/configuration.md#headroom-compression)
+  is optional. Compare cache hits with and without it.
 
 ## Quickstart
 
-For Claude Code with an Anthropic API key. Prerequisite: [uv](https://docs.astral.sh/uv/getting-started/installation/).
+You need [uv](https://docs.astral.sh/uv/getting-started/installation/),
+[Claude Code](https://docs.claude.com/en/docs/claude-code/overview), and an Anthropic API key.
+This setup uses API billing, not a Claude subscription. Set `ANTHROPIC_API_KEY` in both terminals.
 
 Terminal 1, the proxy:
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...
-uvx thetarelay proxy --preset anthropic
+uvx thetarelay proxy --preset anthropic --debug
 ```
 
 Terminal 2, Claude Code through the proxy:
 
 ```sh
-export ANTHROPIC_API_KEY=sk-ant-...
 ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude
 ```
 
-Add `--debug` to the
-proxy to see each routing decision:
+Send a request. The proxy log shows which tier answered. Example log excerpts:
 
 ```text
-[thetarelay] conv 33723461a51d msg 1  P(easy)=0.99  judge → lite (claude-haiku-5-5)  status 200  1689 ms
-[thetarelay] conv 1af65bd07298 msg 7  P(easy)=0.41  judge; triage → frontier (claude-opus-5-5)  status 200  21734 ms
+P(easy)=0.99  judge → lite
+P(easy)=0.41  judge; triage → frontier
 ```
 
-Other setups: [Anthropic API](docs/how-to/use-anthropic-api.md) (the quickstart),
-[Amazon Bedrock](docs/how-to/use-amazon-bedrock.md), [OpenRouter](docs/how-to/use-openrouter.md),
-and Ollama for the lite tier. One page per agent:
-[Claude Code](docs/how-to/claude-code.md), [OpenCode](docs/how-to/opencode.md),
-[Cursor](docs/how-to/cursor.md), [Aider](docs/how-to/aider.md), [Pi](docs/how-to/set-up-pi.md).
+## Agents and providers
 
-> **Tested models.** Cost savings are measured only with Claude Opus 5.5 (frontier) and Claude
-> Haiku 5.5 (lite). With other models, routing can cost more than no routing. See
-> [Tested models](docs/reference/tested-models.md).
+**Agents:** [Claude Code](docs/how-to/claude-code.md) · [OpenCode](docs/how-to/opencode.md) ·
+[Cursor](docs/how-to/cursor.md) · [Aider](docs/how-to/aider.md) · [Pi](docs/how-to/set-up-pi.md)
 
-## Why it exists
+**Providers:** [Anthropic API](docs/how-to/use-anthropic-api.md) ·
+[Amazon Bedrock](docs/how-to/use-amazon-bedrock.md) · [OpenRouter](docs/how-to/use-openrouter.md) ·
+[Ollama for the lite tier](docs/how-to/use-ollama.md)
 
-Most requests in a coding-agent session are routine: read a file, search, list, run the tests.
-A frontier model is expensive for these steps. ThetaRelay sends them to a cheap lite model and
-keeps the frontier model for debugging, planning and difficult edits. A small built-in
-judge decides which is which. It runs inside the proxy and needs no model server. The agent sees one model:
-each response comes from one model, unchanged.
+Other clients can use [Anthropic Messages or OpenAI Chat Completions](docs/how-to/connect-coding-agents.md).
+For each tier, choose a server that supports your agent's API.
 
-ThetaRelay works with agents that use the Anthropic Messages API or the OpenAI Chat Completions
-API.
+## Benchmarks
 
-### The prompt cache keeps working
+In this test, the cost fell by **27%** per task. With routing, Pi solved one fewer task. The
+run used 30 held-out tasks from SWE-bench Verified. It paired Claude Opus 5.5 with Claude Haiku
+5.5 on Amazon Bedrock.
 
-ThetaRelay changes only the `model` field of a request. On requests that the frontier model
-triages, it also adds a short note after the last message. It never edits the system prompt,
-the messages or the tools. The provider prompt cache keeps working. Routers that rewrite
-prompts lose it.
+| Setup | Resolved | Mean cost/task | Median time | Frontier cache read share |
+|---|---:|---:|---:|---:|
+| Opus only | 27/30 | $0.155 | 62 s | 86.8% |
+| ThetaRelay | 26/30 | $0.114 | 51 s | 88.5% |
+
+The sample is too small to tell if routing changes the solve rate. Cost savings can differ
+with other agents, providers, and model pairs. This run used the optional lite guard and stop check.
+See the [method and limits](docs/reference/benchmarks.md) and [per-task results](benchmarks/heldout-30/report.md).
 
 ## Install
 
@@ -106,27 +106,21 @@ just setup
 | Start with the Anthropic API for both tiers | `thetarelay proxy --preset anthropic` |
 | Print every routing decision | `thetarelay proxy --debug` |
 | Write a JSON line for each request | `THETARELAY_TURN_LOG=turns.jsonl thetarelay proxy` |
-| Show your savings (first line is a one-sentence headline) | `thetarelay report turns.jsonl` |
+| Summarize usage and provider-reported costs | `thetarelay report turns.jsonl` |
 | Show request counts per tier | `curl http://127.0.0.1:8788/stats` |
 
 In a source checkout, use `just run` in place of `thetarelay`, for example `just run proxy`.
 
-## Documentation
-
-- [Connect a coding agent](docs/how-to/connect-coding-agents.md)
-- [Check your savings](docs/how-to/check-your-savings.md)
-- [How routing works](docs/explanation/how-routing-works.md)
-- [Reference: CLI, configuration, HTTP API](docs/README.md#reference)
-- [Benchmarks](docs/reference/benchmarks.md)
-- [Tested models](docs/reference/tested-models.md)
-- [Known limitations](docs/reference/known-limitations.md)
-
 ## Links
 
+- [Documentation](docs/README.md)
+- [Known limitations](docs/reference/known-limitations.md)
 - [Changelog](CHANGELOG.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
-- [Code of conduct](CODE_OF_CONDUCT.md)
+- [Community guidelines](CODE_OF_CONDUCT.md)
+
+If you find ThetaRelay useful, give it a star so more people can find it.
 
 ## License
 

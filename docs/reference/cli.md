@@ -17,12 +17,12 @@ Starts the routing proxy.
 | `--port` | Bind port | `THETARELAY_PORT` or `8788` |
 | `--preset` | `anthropic`: use the Anthropic API for both tiers (see [Configuration](configuration.md#presets)) | `THETARELAY_PRESET` |
 | `--debug` | Flag. Prints one line to standard error for each request. | `THETARELAY_DEBUG` |
-| `--no-headroom-middleware` | Flag. Does not load Headroom compression. | Loads it if installed |
+| `--no-headroom-middleware` | Flag. Does not load [Headroom compression](configuration.md#headroom-compression). | Loads it if installed and enabled |
 
 ## `thetarelay report`
 
-Reads a turn log and prints the actual cost and an estimate of the cost with the frontier model
-only. See [How to check your savings](../how-to/check-your-savings.md).
+Reads a turn log and prints provider-reported costs and a frontier-only estimate. Missing
+costs count as zero in the total. See [How to check your savings](../how-to/check-your-savings.md).
 
 | Argument or option | Value | Default |
 |---|---|---|
@@ -35,23 +35,24 @@ only. See [How to check your savings](../how-to/check-your-savings.md).
 | `--price-cache-write` | Cache write price, USD per million tokens | Input price |
 | `--json` | Flag. Prints one JSON object in place of the text report. | Text report |
 
-The first line of the text report (and the `headline` field of `--json`) is one sentence to share, for example:
+The first line of the text report is a summary you can share. The JSON report has the same
+summary in `headline`. Example:
 `ThetaRelay: $2.71 instead of $4.12 all-frontier (−34%), 58% of requests on claude-haiku-5-5, 213 requests.`
 If prices are unknown, it gives the actual cost and says the all-frontier cost is unknown.
 
 The prices apply only if you give both `--price-input` and `--price-output`. They replace the
 OpenRouter lookup.
 
-The text report has one row for each tier (requests, tokens and cost), the actual cost, the
-frontier-only estimate, the saving, and the count of each routing reason. Each part of a reason
-counts on its own: `judge; lite_stopped` adds one to `judge` and one to `lite_stopped`. The cost
-of a line includes a triage call that handed the step back, a stop check that confirmed the lite reply, and a lite reply the proxy
-discarded (lite guard or `lite_stopped`); the estimate leaves the discarded reply out. If the log
-has shadow requests, a separate line shows their number and cost; that cost is not in the totals. A value shows `n/a`
-when it is not known, for example the estimate if the price lookup fails or if you use
-`--offline` without prices. Lines that are not valid JSON are skipped and counted.
+The report shows counts of requests, tokens and costs by tier. It also shows the frontier-only
+estimate, the saving, and a count for each part of the routing reason. For `judge; lite_stopped`,
+it adds one to `judge` and one to `lite_stopped`.
 
-`--json` prints the same data: `tiers`, `actual_usd`, `estimate_usd`, `saving_pct`,
+The total can include reported costs for triage handoffs, stop checks and discarded
+lite replies. The frontier-only estimate leaves out the cost of discarded replies. Shadow
+requests and their reported costs have a separate line. The report shows `n/a` for unknown
+values. It skips lines with invalid JSON and counts them separately.
+
+`--json` prints the same data: `headline`, `tiers`, `actual_usd`, `estimate_usd`, `saving_pct`,
 `no_cost_requests`, `shadow_requests`, `shadow_usd`, `reasons`, `skipped_lines`, `frontier_model`, `prices_usd_per_million`,
 `prices_source` and `price_error`.
 

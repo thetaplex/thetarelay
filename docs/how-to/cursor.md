@@ -14,9 +14,10 @@ Cursor can send requests to an OpenAI-compatible base URL (`POST /v1/chat/comple
 2. Set the base URL to `http://127.0.0.1:8788/v1`.
 3. Add a custom model name, for example `auto`. The proxy replaces the model name.
 
-Cursor can send requests from its own servers. If a `127.0.0.1` address does not work, give
-the proxy a public HTTPS address, for example with a tunnel, and keep the proxy private. The
-proxy has no login of its own.
+Cursor can send requests from its own servers. Those requests cannot reach your computer at
+`127.0.0.1`. For remote access, put the proxy behind an HTTPS gateway with access controls.
+ThetaRelay has no client authentication. Do not expose it through a public tunnel without
+authentication.
 
 ## Make sure that it works
 
@@ -26,4 +27,4 @@ with `→ lite` or `→ frontier`.
 ## See your savings
 
 Set `THETARELAY_TURN_LOG=turns.jsonl` when you start the proxy, then run
-`thetarelay report turns.jsonl`. See [Check your savings](check-your-savings.md).
+`uvx thetarelay report turns.jsonl`. See [Check your savings](check-your-savings.md).

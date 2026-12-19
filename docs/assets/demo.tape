@@ -1,4 +1,4 @@
-# Demo recording for the README.
+# Record a terminal demo of ThetaRelay.
 #
 # Record (from the repository root, after `just setup`):
 #   vhs docs/assets/demo.tape
