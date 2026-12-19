@@ -35,6 +35,9 @@ same requests would have cost on the frontier model alone.
 Bedrock report counts of tokens but not costs. The report does not price those calls for you.
 If the report counts a billed call as zero, use your provider's usage data to check spend.
 
+With Claude subscription sign-in, the report can show token counts, not subscription dollars or
+remaining usage. Check `/usage` in Claude Code for your account's usage.
+
 The frontier-only estimate prices the lite replies at frontier rates. It uses the token counts
 from the routed run, not the result of a second run. The frontier model may use a different
 number of tokens. It may also read more or fewer tokens from the cache. For a measured comparison, see

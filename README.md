@@ -33,17 +33,22 @@ model and keeps hard steps on your frontier model.
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/),
 [Claude Code](https://docs.claude.com/en/docs/claude-code/overview), and an Anthropic API key.
-This setup uses API billing, not a Claude subscription. Set `ANTHROPIC_API_KEY` in both terminals.
+These commands send requests to the Anthropic API. They do not use your Claude subscription.
+To use your saved Claude login with a local or separately billed lite model, see
+[Claude subscription setup](docs/how-to/claude-code.md#use-your-claude-subscription-for-the-frontier-tier).
+For API billing, set `ANTHROPIC_API_KEY` in both terminals.
 
 Terminal 1, the proxy:
 
 ```sh
+export ANTHROPIC_API_KEY='your-anthropic-api-key'
 uvx thetarelay proxy --preset anthropic --debug
 ```
 
 Terminal 2, Claude Code through the proxy:
 
 ```sh
+export ANTHROPIC_API_KEY='your-anthropic-api-key'
 ANTHROPIC_BASE_URL=http://127.0.0.1:8788 claude
 ```
 
@@ -71,6 +76,9 @@ For each tier, choose a server that supports your agent's API.
 In this test, the cost fell by **27%** per task. With routing, Pi solved one fewer task. The
 run used 30 held-out tasks from SWE-bench Verified. It paired Claude Opus 5.5 with Claude Haiku
 5.5 on Amazon Bedrock.
+
+This benchmark uses prices from the Bedrock list. It does not measure your Claude subscription bill or
+usage limit. See [Claude Code billing options](docs/how-to/claude-code.md#choose-the-billing-setup).
 
 | Setup | Resolved | Mean cost/task | Median time | Frontier cache read share |
 |---|---:|---:|---:|---:|

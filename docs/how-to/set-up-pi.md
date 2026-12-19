@@ -74,6 +74,17 @@ pi --model thetarelay/auto
 The file `~/thetarelay-turns.jsonl` has one line for each request, with the token counts and the
 OpenRouter cost.
 
+## Subscription logins
+
+Pi subscription logins do not work through ThetaRelay. ChatGPT logins use the OpenAI Responses
+API, which ThetaRelay does not serve. GitHub Copilot ignores a configured base URL.
+
+Do not route a Claude subscription login from Pi through the proxy. Anthropic allows
+subscription sign-in only in Claude Code itself. See Anthropic's
+[authentication terms](https://code.claude.com/docs/en/legal-and-compliance#authentication-and-credential-use).
+To use a Claude subscription with routing, use [Claude Code](claude-code.md) or
+[OpenCode Claude Agent](opencode.md#use-your-claude-subscription). Use an API key for Pi.
+
 ## If something is wrong
 
 | Problem | Cause and fix |

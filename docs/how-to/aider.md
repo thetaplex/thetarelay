@@ -1,6 +1,8 @@
 # How to use Aider with ThetaRelay
 
-Aider uses the API for OpenAI Chat Completions (`POST /v1/chat/completions`).
+Aider uses the API for OpenAI Chat Completions (`POST /v1/chat/completions`). Aider has no
+subscription login and needs an API key for the frontier tier, set on the proxy or passed by
+Aider.
 
 ## Prerequisites
 
