@@ -240,6 +240,7 @@ def _make_pi_home(proxy_base_url: str, pi_api: str) -> Path:
         subprocess.run(
             [rtk_bin, "init", "-g", "--agent", "pi"],
             env={**os.environ, "HOME": str(home)},
+            stdin=subprocess.DEVNULL,
             capture_output=True,
             check=True,
         )
