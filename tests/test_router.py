@@ -95,6 +95,7 @@ def _app(
         enable_headroom_middleware=False,
         **{
             "turn_log_path": str(tmp_path / "turns.jsonl"),
+            "turn_log_text": True,
             "escalate_on_stop": False,
             "route_mode": "judge",
             "stay_requests": 6,

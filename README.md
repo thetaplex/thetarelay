@@ -25,7 +25,7 @@ model and keeps hard steps on your frontier model.
   can reject a lite reply or ask the frontier model to confirm a stop.
 - **Try a lite model on real requests.** Use [shadow mode](docs/how-to/compare-in-shadow-mode.md)
   to compare the tools both models would call. The agent does not receive the lite reply.
-- **See what gets routed.** Use debug logs, `/stats`, or the [turn log and cost report](docs/how-to/check-your-savings.md).
+- **See what gets routed.** Use debug logs, `/stats`, the [dashboard](docs/how-to/use-the-dashboard.md), or the [turn log and cost report](docs/how-to/check-your-savings.md).
 - **Compress requests if you need to.** [Headroom](docs/reference/configuration.md#headroom-compression)
   is optional. Compare cache hits with and without it.
 
@@ -113,8 +113,9 @@ just setup
 | Start the proxy | `thetarelay proxy` |
 | Start with the Anthropic API for both tiers | `thetarelay proxy --preset anthropic` |
 | Print every routing decision | `thetarelay proxy --debug` |
-| Write a JSON line for each request | `THETARELAY_TURN_LOG=turns.jsonl thetarelay proxy` |
-| Summarize usage and provider-reported costs | `thetarelay report turns.jsonl` |
+| Turn off the default turn log | `THETARELAY_TURN_LOG=off thetarelay proxy` |
+| Summarize usage and provider-reported costs | `thetarelay report` |
+| Open the dashboard | `http://127.0.0.1:8788/dashboard` |
 | Show request counts per tier | `curl http://127.0.0.1:8788/stats` |
 
 In a source checkout, use `just run` in place of `thetarelay`, for example `just run proxy`.

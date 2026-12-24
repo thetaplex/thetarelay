@@ -128,7 +128,8 @@ both tiers. You can give the lite tier a separate provider key with
 ## Check that it works
 
 Start the proxy with `--debug`. A line with `→ lite` or `→ frontier` shows which tier answered.
-To record token use, set `THETARELAY_TURN_LOG=turns.jsonl` before you start the proxy.
+The proxy writes a turn log by default, so you can run `uvx thetarelay report` or open
+`http://127.0.0.1:8788/dashboard` without extra flags.
 
 With a Claude subscription, the log can show token and cache counts. Claude does not report
 dollar cost to ThetaRelay. The report's dollar estimate is not your subscription bill or usage

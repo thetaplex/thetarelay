@@ -1,0 +1,1925 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ThetaRelay</title>
+  <style>
+    :root {
+      --surface: #ffffff;
+      --page: #f7f7f7;
+      --text: #191919;
+      --secondary: #666666;
+      --grid: #e6e6e6;
+      --frontier: #257de0;
+      --lite: #f47230;
+      --hover: rgba(0, 0, 0, 0.04);
+      --focus: #191919;
+      --radius: 6px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --surface: #191919;
+        --page: #101010;
+        --text: #efefef;
+        --secondary: #9c9c9c;
+        --grid: #2e2e2e;
+        --frontier: #338ced;
+        --lite: #e76624;
+        --hover: rgba(255, 255, 255, 0.06);
+        --focus: #efefef;
+      }
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--page);
+      color: var(--text);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      line-height: 1.45;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .shell {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 16px 20px 32px;
+    }
+
+    .header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 16px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--grid);
+    }
+
+    .brand {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .version {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--secondary);
+    }
+
+    .meta {
+      font-size: 12px;
+      color: var(--secondary);
+      overflow-wrap: anywhere;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: inline-flex;
+      border: 1px solid var(--grid);
+      border-radius: var(--radius);
+      background: var(--surface);
+      overflow: hidden;
+    }
+
+    .segmented button {
+      appearance: none;
+      border: 0;
+      border-right: 1px solid var(--grid);
+      background: transparent;
+      color: var(--secondary);
+      padding: 5px 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .segmented button:last-child {
+      border-right: 0;
+    }
+
+    .segmented button[aria-pressed="true"] {
+      background: var(--text);
+      color: var(--surface);
+    }
+
+    .segmented button:hover:not([aria-pressed="true"]) {
+      background: var(--hover);
+      color: var(--text);
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--grid);
+      border-radius: var(--radius);
+      background: var(--surface);
+      color: var(--text);
+      padding: 5px 10px;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    .btn:hover {
+      background: var(--hover);
+    }
+
+    button:focus-visible,
+    summary:focus-visible,
+    .hit-slot:focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 1px;
+    }
+
+    .updated {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--secondary);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .banner {
+      background: var(--surface);
+      border: 1px solid var(--grid);
+      border-radius: var(--radius);
+      padding: 18px 20px;
+      margin-bottom: 16px;
+    }
+
+    .banner h2 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    .banner p {
+      margin: 0 0 10px;
+      color: var(--secondary);
+    }
+
+    .banner p:last-child {
+      margin-bottom: 0;
+    }
+
+    .code-inline {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      color: var(--text);
+      padding: 1px 4px;
+      border: 1px solid var(--grid);
+      border-radius: 3px;
+    }
+
+    .notice {
+      font-size: 12px;
+      color: var(--secondary);
+      margin: 0 0 12px;
+    }
+
+    .tiles {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    @media (max-width: 1100px) {
+      .tiles {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 800px) {
+      .tiles {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 480px) {
+      .tiles {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .tile {
+      background: var(--surface);
+      border: 1px solid var(--grid);
+      border-radius: var(--radius);
+      padding: 11px 13px;
+      min-width: 0;
+    }
+
+    .tile-label {
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--secondary);
+      margin-bottom: 4px;
+    }
+
+    .tile-value {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+      overflow-wrap: anywhere;
+    }
+
+    .tile-sub {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--secondary);
+      font-variant-numeric: tabular-nums;
+      overflow-wrap: anywhere;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .grid-1 {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    @media (max-width: 800px) {
+      .grid-2 {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--grid);
+      border-radius: var(--radius);
+      padding: 14px 16px;
+      min-width: 0;
+    }
+
+    .card-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+
+    .card-title-group {
+      min-width: 0;
+    }
+
+    .card-title {
+      margin: 0;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .card-sub {
+      margin: 2px 0 0;
+      font-size: 11px;
+      color: var(--secondary);
+    }
+
+    .legend {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 11px;
+      color: var(--secondary);
+      flex-shrink: 0;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .swatch {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .swatch-lite {
+      background: var(--lite);
+    }
+
+    .swatch-frontier {
+      background: var(--frontier);
+    }
+
+    .chart-host {
+      position: relative;
+      width: 100%;
+      min-width: 0;
+    }
+
+    .chart-host svg {
+      display: block;
+      width: 100%;
+      overflow: visible;
+    }
+
+    .multiples {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px 18px;
+    }
+
+    @media (max-width: 800px) {
+      .multiples {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    .mini-title {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--secondary);
+      margin: 0 0 4px;
+    }
+
+    .chart-tip {
+      position: absolute;
+      z-index: 10;
+      pointer-events: none;
+      background: var(--surface);
+      color: var(--text);
+      border: 1px solid var(--grid);
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 11px;
+      line-height: 1.4;
+      white-space: nowrap;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .chart-tip-head {
+      font-weight: 600;
+      margin-bottom: 2px;
+    }
+
+    .chart-tip-row {
+      display: flex;
+      justify-content: space-between;
+      gap: 12px;
+      color: var(--secondary);
+    }
+
+    .chart-tip-row strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    details.table-toggle {
+      margin-top: 10px;
+      border-top: 1px solid var(--grid);
+      padding-top: 8px;
+    }
+
+    details.table-toggle summary {
+      cursor: pointer;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--secondary);
+      user-select: none;
+    }
+
+    details.table-toggle summary:hover {
+      color: var(--text);
+    }
+
+    .table-wrap {
+      overflow-x: auto;
+      max-width: 100%;
+      margin-top: 8px;
+    }
+
+    .card > .table-wrap {
+      margin-top: 0;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--grid);
+      white-space: nowrap;
+    }
+
+    th {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--secondary);
+    }
+
+    th.num, td.num {
+      text-align: right;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: 0;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+      font-size: 11px;
+    }
+
+    .tier-cell {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    dl.kv {
+      margin: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 0;
+    }
+
+    dl.kv dt, dl.kv dd {
+      margin: 0;
+      padding: 6px 0;
+      border-bottom: 1px solid var(--grid);
+      font-size: 12px;
+    }
+
+    dl.kv dt {
+      color: var(--secondary);
+      padding-right: 12px;
+    }
+
+    dl.kv dd {
+      text-align: right;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+    }
+
+    dl.kv dt:last-of-type,
+    dl.kv dd:last-of-type {
+      border-bottom: 0;
+    }
+
+    .empty-note {
+      font-size: 12px;
+      color: var(--secondary);
+      padding: 12px 0 4px;
+      margin: 0;
+    }
+
+    .hit-slot {
+      cursor: default;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+  </style>
+</head>
+<body>
+  <div class="shell">
+    <header class="header">
+      <div class="brand">
+        <div class="brand-row">
+          <h1>ThetaRelay</h1>
+          <span class="version" id="version-tag"></span>
+        </div>
+        <div class="meta" id="config-meta">Loading configuration...</div>
+      </div>
+      <div class="controls">
+        <div class="segmented" role="group" aria-label="Time range" id="range-group">
+          <button type="button" data-range="24h" aria-pressed="false">24h</button>
+          <button type="button" data-range="7d" aria-pressed="true">7 days</button>
+          <button type="button" data-range="30d" aria-pressed="false">30 days</button>
+          <button type="button" data-range="all" aria-pressed="false">All</button>
+        </div>
+        <button type="button" class="btn" id="refresh-btn">Refresh</button>
+        <span class="updated" id="updated-at"></span>
+      </div>
+    </header>
+
+    <main id="main-content">
+      <section class="banner" id="state-banner">
+        <h2 id="state-title">Loading</h2>
+        <p id="state-body">Reading turn log metrics...</p>
+        <div id="state-extra"></div>
+      </section>
+
+      <div id="dashboard-body" class="hidden">
+        <p class="notice hidden" id="skipped-notice"></p>
+        <section class="tiles" id="stat-tiles" aria-label="Summary metrics"></section>
+
+        <section class="grid-2">
+          <article class="card" id="card-requests">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Requests over time</h2>
+                <p class="card-sub" id="sub-requests">Requests per bucket by tier.</p>
+              </div>
+              <div class="legend" aria-hidden="true">
+                <span class="legend-item"><span class="swatch swatch-lite"></span>Lite</span>
+                <span class="legend-item"><span class="swatch swatch-frontier"></span>Frontier</span>
+              </div>
+            </div>
+            <div class="chart-host" id="chart-requests"></div>
+            <details class="table-toggle">
+              <summary>Table</summary>
+              <div class="table-wrap" id="table-requests"></div>
+            </details>
+          </article>
+
+          <article class="card" id="card-cost">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Reported cost over time</h2>
+                <p class="card-sub" id="cost-sub">Reported USD spend by tier.</p>
+              </div>
+              <div class="legend" aria-hidden="true">
+                <span class="legend-item"><span class="swatch swatch-lite"></span>Lite</span>
+                <span class="legend-item"><span class="swatch swatch-frontier"></span>Frontier</span>
+              </div>
+            </div>
+            <div class="chart-host" id="chart-cost"></div>
+            <details class="table-toggle">
+              <summary>Table</summary>
+              <div class="table-wrap" id="table-cost"></div>
+            </details>
+          </article>
+        </section>
+
+        <section class="grid-1">
+          <article class="card" id="card-tokens">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Tokens over time</h2>
+                <p class="card-sub">Uncached input, cache reads, cache writes, and output on separate scales.</p>
+              </div>
+            </div>
+            <div class="multiples">
+              <div>
+                <h3 class="mini-title">Uncached input</h3>
+                <div class="chart-host" id="chart-tok-input"></div>
+              </div>
+              <div>
+                <h3 class="mini-title">Cache reads</h3>
+                <div class="chart-host" id="chart-tok-cached"></div>
+              </div>
+              <div>
+                <h3 class="mini-title">Cache writes</h3>
+                <div class="chart-host" id="chart-tok-write"></div>
+              </div>
+              <div>
+                <h3 class="mini-title">Output</h3>
+                <div class="chart-host" id="chart-tok-output"></div>
+              </div>
+            </div>
+            <details class="table-toggle">
+              <summary>Table</summary>
+              <div class="table-wrap" id="table-tokens"></div>
+            </details>
+          </article>
+        </section>
+
+        <section class="grid-2">
+          <article class="card" id="card-peasy">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">P(easy) distribution</h2>
+                <p class="card-sub" id="sub-peasy">Judge scores across 10 equal bins from 0.0 to 1.0.</p>
+              </div>
+            </div>
+            <div class="chart-host" id="chart-peasy"></div>
+            <details class="table-toggle">
+              <summary>Table</summary>
+              <div class="table-wrap" id="table-peasy"></div>
+            </details>
+          </article>
+
+          <article class="card" id="card-reasons">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Routing reasons</h2>
+                <p class="card-sub">Normalised routing and fallback reasons across requests.</p>
+              </div>
+            </div>
+            <div class="chart-host" id="chart-reasons"></div>
+            <details class="table-toggle">
+              <summary>Table</summary>
+              <div class="table-wrap" id="table-reasons"></div>
+            </details>
+          </article>
+        </section>
+
+        <section class="grid-2">
+          <article class="card" id="card-steps">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Step groups by tier</h2>
+                <p class="card-sub">Highest-severity tool call group per successful reply.</p>
+              </div>
+              <div class="legend" aria-hidden="true">
+                <span class="legend-item"><span class="swatch swatch-lite"></span>Lite</span>
+                <span class="legend-item"><span class="swatch swatch-frontier"></span>Frontier</span>
+              </div>
+            </div>
+            <div class="chart-host" id="chart-steps"></div>
+            <details class="table-toggle">
+              <summary>Table</summary>
+              <div class="table-wrap" id="table-steps"></div>
+            </details>
+          </article>
+
+          <article class="card" id="card-latency">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Latency</h2>
+                <p class="card-sub">Upstream p50 and p95 for HTTP 200 replies, plus judge time.</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="table-latency"></div>
+          </article>
+        </section>
+
+        <section class="grid-2">
+          <article class="card" id="card-models">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Models</h2>
+                <p class="card-sub">Top 20 tier and model pairs by request count.</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="table-models"></div>
+          </article>
+
+          <article class="card" id="card-quality">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Safety and quality</h2>
+                <p class="card-sub">Fallbacks, guards, stop checks, triage handoffs, and shadows.</p>
+              </div>
+            </div>
+            <dl class="kv" id="dl-quality"></dl>
+          </article>
+        </section>
+
+        <section class="grid-2">
+          <article class="card" style="align-self: start" id="card-extra-costs">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Extra costs</h2>
+                <p class="card-sub">Reported USD for routing checks and shadow calls.</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="table-extra-costs"></div>
+          </article>
+
+          <article class="card" id="card-conversations">
+            <div class="card-head">
+              <div class="card-title-group">
+                <h2 class="card-title">Conversations</h2>
+                <p class="card-sub">Top 20 conversation hashes by reported cost then requests.</p>
+              </div>
+            </div>
+            <div class="table-wrap" id="table-conversations"></div>
+          </article>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      "use strict";
+
+      const SVG_NS = "http://www.w3.org/2000/svg";
+      const VALID_RANGES = new Set(["24h", "7d", "30d", "all"]);
+      const STEP_ORDER = ["text only", "read", "run", "write", "irreversible"];
+
+      let currentRange = readRangeFromHash();
+      let latestData = null;
+      let requestSeq = 0;
+      let activeController = null;
+      const chartDrawers = new Map();
+
+      const elVersion = document.getElementById("version-tag");
+      const elConfigMeta = document.getElementById("config-meta");
+      const elRangeGroup = document.getElementById("range-group");
+      const elRefresh = document.getElementById("refresh-btn");
+      const elUpdated = document.getElementById("updated-at");
+      const elBanner = document.getElementById("state-banner");
+      const elStateTitle = document.getElementById("state-title");
+      const elStateBody = document.getElementById("state-body");
+      const elStateExtra = document.getElementById("state-extra");
+      const elBody = document.getElementById("dashboard-body");
+      const elSkipped = document.getElementById("skipped-notice");
+
+      function readRangeFromHash() {
+        const raw = (location.hash || "").replace(/^#/, "").trim();
+        if (VALID_RANGES.has(raw)) return raw;
+        const m = /^range=(24h|7d|30d|all)$/.exec(raw);
+        return m ? m[1] : "7d";
+      }
+
+      function writeRangeToHash(range) {
+        const target = "#range=" + range;
+        if (location.hash !== target) {
+          history.replaceState(null, "", target);
+        }
+      }
+
+      function syncRangeButtons() {
+        const buttons = elRangeGroup.querySelectorAll("button[data-range]");
+        buttons.forEach(function (btn) {
+          btn.setAttribute("aria-pressed", btn.dataset.range === currentRange ? "true" : "false");
+        });
+      }
+
+      function clearNode(node) {
+        while (node.firstChild) {
+          node.removeChild(node.firstChild);
+        }
+      }
+
+      function el(tag, className, text) {
+        const node = document.createElement(tag);
+        if (className) node.className = className;
+        if (text !== undefined && text !== null) node.textContent = String(text);
+        return node;
+      }
+
+      function svgEl(tag, attrs) {
+        const node = document.createElementNS(SVG_NS, tag);
+        if (attrs) {
+          Object.keys(attrs).forEach(function (k) {
+            node.setAttribute(k, String(attrs[k]));
+          });
+        }
+        return node;
+      }
+
+      function cssVar(name) {
+        return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      }
+
+      function fmtInt(v) {
+        if (v === null || v === undefined || !Number.isFinite(v)) return "n/a";
+        return Math.round(v).toLocaleString();
+      }
+
+      function fmtCompact(v) {
+        if (v === null || v === undefined || !Number.isFinite(v)) return "0";
+        const abs = Math.abs(v);
+        if (abs >= 1e9) return (v / 1e9).toFixed(abs >= 1e10 ? 0 : 1) + "B";
+        if (abs >= 1e6) return (v / 1e6).toFixed(abs >= 1e7 ? 0 : 1) + "M";
+        if (abs >= 1e3) return (v / 1e3).toFixed(abs >= 1e4 ? 0 : 1) + "k";
+        return String(Math.round(v));
+      }
+
+      function fmtUsd(v) {
+        if (v === null || v === undefined || !Number.isFinite(v)) return "n/a";
+        const abs = Math.abs(v);
+        const sign = v < 0 ? "-" : "";
+        return sign + "$" + abs.toFixed(abs >= 1 ? 2 : 4);
+      }
+
+      function fmtUsdAxis(v, step) {
+        if (v === 0) return "$0";
+        if (step >= 1) return "$" + v.toFixed(0);
+        if (step >= 0.1) return "$" + v.toFixed(1);
+        if (step >= 0.01) return "$" + v.toFixed(2);
+        if (step >= 0.001) return "$" + v.toFixed(3);
+        return "$" + v.toFixed(4);
+      }
+
+      function fmtPct(ratio) {
+        if (ratio === null || ratio === undefined || !Number.isFinite(ratio)) return "n/a";
+        return (ratio * 100).toFixed(1) + "%";
+      }
+
+      function fmtMs(v) {
+        if (v === null || v === undefined || !Number.isFinite(v)) return "n/a";
+        if (v >= 1000) return (v / 1000).toFixed(2) + " s";
+        if (v < 10) return v.toFixed(1) + " ms";
+        return Math.round(v) + " ms";
+      }
+
+      function fmtTimeShort(iso) {
+        if (!iso) return "n/a";
+        const d = new Date(iso);
+        if (Number.isNaN(d.getTime())) return String(iso);
+        return d.toLocaleString(undefined, {
+          month: "short",
+          day: "numeric",
+          hour: "2-digit",
+          minute: "2-digit",
+        });
+      }
+
+      function fmtClock(iso) {
+        const d = iso ? new Date(iso) : new Date();
+        if (Number.isNaN(d.getTime())) return "";
+        const hh = String(d.getHours()).padStart(2, "0");
+        const mm = String(d.getMinutes()).padStart(2, "0");
+        const ss = String(d.getSeconds()).padStart(2, "0");
+        return "updated " + hh + ":" + mm + ":" + ss;
+      }
+
+      function niceScale(maxVal, targetTicks, isInteger) {
+        const count = targetTicks || 4;
+        if (!Number.isFinite(maxVal) || maxVal <= 0) {
+          return { max: 1, ticks: [0, 1], step: 1 };
+        }
+        const rawStep = maxVal / (count - 1);
+        const mag = Math.pow(10, Math.floor(Math.log10(rawStep)));
+        const candidates = [1, 2, 2.5, 5, 10];
+        let step = candidates[candidates.length - 1] * mag;
+        for (let i = 0; i < candidates.length; i++) {
+          const s = candidates[i] * mag;
+          if (isInteger && s < 1) continue;
+          if (Math.ceil(maxVal / s) <= count) {
+            step = s;
+            break;
+          }
+        }
+        if (isInteger && step < 1) step = 1;
+        const top = Math.ceil(maxVal / step) * step;
+        const ticks = [];
+        for (let v = 0; v <= top + step * 1e-6; v += step) {
+          const clean = Math.abs(v) < 1e-12 ? 0 : Number(v.toPrecision(10));
+          ticks.push(clean);
+        }
+        return { max: top, ticks: ticks, step: step };
+      }
+
+      function topRoundedRectPath(x, y, w, h, r) {
+        if (h <= 0 || w <= 0) return "";
+        const rad = Math.min(r, w / 2, h);
+        if (rad <= 0) {
+          return "M" + x + "," + y + "H" + (x + w) + "V" + (y + h) + "H" + x + "Z";
+        }
+        return (
+          "M" + x + "," + (y + h) +
+          "V" + (y + rad) +
+          "A" + rad + "," + rad + " 0 0 1 " + (x + rad) + "," + y +
+          "H" + (x + w - rad) +
+          "A" + rad + "," + rad + " 0 0 1 " + (x + w) + "," + (y + rad) +
+          "V" + (y + h) + "Z"
+        );
+      }
+
+      function rightRoundedRectPath(x, y, w, h, r) {
+        if (h <= 0 || w <= 0) return "";
+        const rad = Math.min(r, h / 2, w);
+        if (rad <= 0) {
+          return "M" + x + "," + y + "H" + (x + w) + "V" + (y + h) + "H" + x + "Z";
+        }
+        return (
+          "M" + x + "," + y +
+          "H" + (x + w - rad) +
+          "A" + rad + "," + rad + " 0 0 1 " + (x + w) + "," + (y + rad) +
+          "V" + (y + h - rad) +
+          "A" + rad + "," + rad + " 0 0 1 " + (x + w - rad) + "," + (y + h) +
+          "H" + x + "Z"
+        );
+      }
+
+      function buildTable(container, headers, rows, alignRight) {
+        clearNode(container);
+        if (!rows.length) {
+          container.appendChild(el("p", "empty-note", "No rows to display."));
+          return;
+        }
+        const table = el("table");
+        const thead = el("thead");
+        const trHead = el("tr");
+        headers.forEach(function (h, idx) {
+          const th = el("th", alignRight && alignRight[idx] ? "num" : "", h);
+          trHead.appendChild(th);
+        });
+        thead.appendChild(trHead);
+        table.appendChild(thead);
+
+        const tbody = el("tbody");
+        rows.forEach(function (row) {
+          const tr = el("tr");
+          row.forEach(function (cell, idx) {
+            const td = el("td", alignRight && alignRight[idx] ? "num" : "");
+            if (cell instanceof Node) {
+              td.appendChild(cell);
+            } else {
+              td.textContent = String(cell);
+            }
+            tr.appendChild(td);
+          });
+          tbody.appendChild(tr);
+        });
+        table.appendChild(tbody);
+        container.appendChild(table);
+      }
+
+      function attachTooltip(host, tip, xCenter, yAnchor, title, rows) {
+        clearNode(tip);
+        tip.appendChild(el("div", "chart-tip-head", title));
+        rows.forEach(function (pair) {
+          const r = el("div", "chart-tip-row");
+          r.appendChild(el("span", "", pair[0]));
+          r.appendChild(el("strong", "", pair[1]));
+          tip.appendChild(r);
+        });
+        tip.classList.remove("hidden");
+        const hostW = host.clientWidth || 300;
+        const tipW = tip.offsetWidth || 120;
+        let left = xCenter - tipW / 2;
+        if (left < 4) left = 4;
+        if (left + tipW > hostW - 4) left = Math.max(4, hostW - tipW - 4);
+        const top = Math.max(2, yAnchor);
+        tip.style.left = left + "px";
+        tip.style.top = top + "px";
+      }
+
+      function registerChart(hostId, drawer) {
+        const host = document.getElementById(hostId);
+        if (!host) return;
+        chartDrawers.set(host, drawer);
+        drawer(host);
+      }
+
+      const resizeObserver = new ResizeObserver(function (entries) {
+        entries.forEach(function (entry) {
+          const drawer = chartDrawers.get(entry.target);
+          if (drawer) drawer(entry.target);
+        });
+      });
+
+      function observeCharts() {
+        const hosts = document.querySelectorAll(".chart-host");
+        hosts.forEach(function (h) {
+          resizeObserver.observe(h);
+        });
+      }
+
+      function drawColumnChart(host, opts) {
+        clearNode(host);
+        const data = opts.data;
+        if (!data.length) {
+          host.appendChild(el("p", "empty-note", "No time-series data in this range."));
+          return;
+        }
+        const width = Math.max(220, Math.floor(host.clientWidth || 400));
+        const height = opts.height || 185;
+        const pad = { top: 10, right: 8, bottom: 26, left: opts.leftPad || 44 };
+        const plotW = Math.max(80, width - pad.left - pad.right);
+        const plotH = Math.max(50, height - pad.top - pad.bottom);
+
+        let maxVal = 0;
+        data.forEach(function (d) {
+          const v = opts.stacked ? d.bottom + d.top : d.value;
+          if (v > maxVal) maxVal = v;
+        });
+        const scale = niceScale(maxVal, opts.targetTicks || 4, opts.integer !== false);
+
+        const svg = svgEl("svg", { width: width, height: height, role: "img", "aria-label": opts.ariaLabel });
+        const gridColor = cssVar("--grid");
+        const secColor = cssVar("--secondary");
+        const liteColor = cssVar("--lite");
+        const frontierColor = cssVar("--frontier");
+        const hoverColor = cssVar("--hover");
+
+        scale.ticks.forEach(function (tick) {
+          const y = pad.top + plotH - (tick / scale.max) * plotH;
+          svg.appendChild(svgEl("line", {
+            x1: pad.left,
+            x2: pad.left + plotW,
+            y1: y,
+            y2: y,
+            stroke: gridColor,
+            "stroke-width": 1,
+          }));
+          const lbl = svgEl("text", {
+            x: pad.left - 6,
+            y: y + 3.5,
+            "text-anchor": "end",
+            fill: secColor,
+            "font-size": 10,
+          });
+          lbl.textContent = opts.yFmt(tick, scale.step);
+          svg.appendChild(lbl);
+        });
+
+        const slotW = plotW / data.length;
+        const colW = Math.max(2, Math.min(24, slotW * 0.72));
+        const minLabelPx = opts.minLabelPx || 52;
+        const maxLabels = Math.max(2, Math.floor(plotW / minLabelPx));
+        const stride = Math.max(1, Math.ceil(data.length / maxLabels));
+
+        const tip = el("div", "chart-tip hidden");
+        const marksLayer = svgEl("g");
+        const hitLayer = svgEl("g");
+        svg.appendChild(marksLayer);
+        svg.appendChild(hitLayer);
+
+        const gapPx = 2;
+        const baseY = pad.top + plotH;
+
+        data.forEach(function (d, i) {
+          const slotX = pad.left + i * slotW;
+          const colX = slotX + (slotW - colW) / 2;
+
+          if (opts.stacked) {
+            const total = d.bottom + d.top;
+            const totalH = (total / scale.max) * plotH;
+            if (d.bottom > 0 && d.top > 0) {
+              const rawBottomH = (d.bottom / total) * totalH;
+              const rawTopH = totalH - rawBottomH;
+              const useGap = rawBottomH > gapPx && rawTopH > gapPx;
+              const bH = useGap ? rawBottomH - gapPx / 2 : rawBottomH;
+              const tH = useGap ? rawTopH - gapPx / 2 : rawTopH;
+              const bY = baseY - bH;
+              const tY = baseY - totalH;
+              marksLayer.appendChild(svgEl("rect", {
+                x: colX,
+                y: bY,
+                width: colW,
+                height: Math.max(0.5, bH),
+                fill: liteColor,
+              }));
+              marksLayer.appendChild(svgEl("path", {
+                d: topRoundedRectPath(colX, tY, colW, Math.max(0.5, tH), 4),
+                fill: frontierColor,
+              }));
+            } else if (d.bottom > 0) {
+              const h = (d.bottom / scale.max) * plotH;
+              marksLayer.appendChild(svgEl("path", {
+                d: topRoundedRectPath(colX, baseY - h, colW, Math.max(0.5, h), 4),
+                fill: liteColor,
+              }));
+            } else if (d.top > 0) {
+              const h = (d.top / scale.max) * plotH;
+              marksLayer.appendChild(svgEl("path", {
+                d: topRoundedRectPath(colX, baseY - h, colW, Math.max(0.5, h), 4),
+                fill: frontierColor,
+              }));
+            }
+          } else if (d.value > 0) {
+            const h = (d.value / scale.max) * plotH;
+            marksLayer.appendChild(svgEl("path", {
+              d: topRoundedRectPath(colX, baseY - h, colW, Math.max(0.5, h), 4),
+              fill: secColor,
+            }));
+          }
+
+          if (i % stride === 0 || i === data.length - 1) {
+            const isLastCollision =
+              i === data.length - 1 &&
+              i % stride !== 0 &&
+              ((i % stride) * slotW) < minLabelPx * 0.7;
+            if (!isLastCollision) {
+              const xl = svgEl("text", {
+                x: slotX + slotW / 2,
+                y: height - 6,
+                "text-anchor": "middle",
+                fill: secColor,
+                "font-size": 10,
+              });
+              xl.textContent = d.label;
+              svg.appendChild(xl);
+            }
+          }
+
+          const hl = svgEl("rect", {
+            x: slotX,
+            y: pad.top,
+            width: slotW,
+            height: plotH,
+            fill: "transparent",
+            class: "hit-slot",
+            tabindex: 0,
+            role: "button",
+            "aria-label": d.ariaText,
+          });
+
+          function showTip() {
+            hl.setAttribute("fill", hoverColor);
+            attachTooltip(host, tip, slotX + slotW / 2, pad.top + 4, d.tipTitle, d.tipRows);
+          }
+
+          function hideTip() {
+            hl.setAttribute("fill", "transparent");
+            tip.classList.add("hidden");
+          }
+
+          hl.addEventListener("mouseenter", showTip);
+          hl.addEventListener("focus", showTip);
+          hl.addEventListener("mouseleave", hideTip);
+          hl.addEventListener("blur", hideTip);
+          hitLayer.appendChild(hl);
+        });
+
+        if (opts.thresholdLine !== undefined && opts.thresholdLine !== null) {
+          const tx = pad.left + Math.max(0, Math.min(1, opts.thresholdLine)) * plotW;
+          svg.appendChild(svgEl("line", {
+            x1: tx,
+            x2: tx,
+            y1: pad.top,
+            y2: baseY,
+            stroke: cssVar("--text"),
+            "stroke-width": 1.5,
+            "stroke-dasharray": "4 3",
+          }));
+          const alignRight = tx > pad.left + plotW * 0.68;
+          const tLabel = svgEl("text", {
+            x: alignRight ? tx - 5 : tx + 5,
+            y: pad.top + 11,
+            "text-anchor": alignRight ? "end" : "start",
+            fill: cssVar("--text"),
+            "font-size": 10,
+            "font-weight": 600,
+          });
+          tLabel.textContent = "threshold " + opts.thresholdLine.toFixed(2);
+          svg.appendChild(tLabel);
+        }
+
+        host.appendChild(svg);
+        host.appendChild(tip);
+      }
+
+      function drawHorizontalChart(host, opts) {
+        clearNode(host);
+        const items = opts.items;
+        if (!items.length) {
+          host.appendChild(el("p", "empty-note", opts.emptyText || "No data in this range."));
+          return;
+        }
+        const width = Math.max(220, Math.floor(host.clientWidth || 400));
+        const rowH = 26;
+        const barH = 14;
+        const pad = { top: 6, right: 44, bottom: 22, left: Math.min(148, Math.floor(width * 0.38)) };
+        const plotW = Math.max(60, width - pad.left - pad.right);
+        const plotH = items.length * rowH;
+        const height = pad.top + plotH + pad.bottom;
+
+        let maxVal = 0;
+        items.forEach(function (it) {
+          const v = opts.stacked ? it.lite + it.frontier : it.value;
+          if (v > maxVal) maxVal = v;
+        });
+        const scale = niceScale(maxVal, 4, true);
+
+        const svg = svgEl("svg", { width: width, height: height, role: "img", "aria-label": opts.ariaLabel });
+        const gridColor = cssVar("--grid");
+        const secColor = cssVar("--secondary");
+        const textColor = cssVar("--text");
+        const liteColor = cssVar("--lite");
+        const frontierColor = cssVar("--frontier");
+        const hoverColor = cssVar("--hover");
+
+        scale.ticks.forEach(function (tick) {
+          const x = pad.left + (tick / scale.max) * plotW;
+          svg.appendChild(svgEl("line", {
+            x1: x,
+            x2: x,
+            y1: pad.top,
+            y2: pad.top + plotH,
+            stroke: gridColor,
+            "stroke-width": 1,
+          }));
+          const lbl = svgEl("text", {
+            x: x,
+            y: height - 5,
+            "text-anchor": "middle",
+            fill: secColor,
+            "font-size": 10,
+          });
+          lbl.textContent = fmtCompact(tick);
+          svg.appendChild(lbl);
+        });
+
+        const tip = el("div", "chart-tip hidden");
+        const gapPx = 2;
+
+        items.forEach(function (it, idx) {
+          const yRow = pad.top + idx * rowH;
+          const yBar = yRow + (rowH - barH) / 2;
+
+          const nameLbl = svgEl("text", {
+            x: pad.left - 8,
+            y: yRow + rowH / 2 + 3.5,
+            "text-anchor": "end",
+            fill: textColor,
+            "font-size": 11,
+          });
+          const maxChars = Math.max(10, Math.floor((pad.left - 12) / 6.5));
+          nameLbl.textContent = it.label.length > maxChars ? it.label.slice(0, maxChars - 1) + "…" : it.label;
+          svg.appendChild(nameLbl);
+
+          const total = opts.stacked ? it.lite + it.frontier : it.value;
+          if (opts.stacked) {
+            const totalW = (total / scale.max) * plotW;
+            if (it.lite > 0 && it.frontier > 0) {
+              const rawLW = (it.lite / total) * totalW;
+              const rawFW = totalW - rawLW;
+              const useGap = rawLW > gapPx && rawFW > gapPx;
+              const lW = useGap ? rawLW - gapPx / 2 : rawLW;
+              const fW = useGap ? rawFW - gapPx / 2 : rawFW;
+              const fX = pad.left + (useGap ? rawLW + gapPx / 2 : rawLW);
+              svg.appendChild(svgEl("rect", {
+                x: pad.left,
+                y: yBar,
+                width: Math.max(0.5, lW),
+                height: barH,
+                fill: liteColor,
+              }));
+              svg.appendChild(svgEl("path", {
+                d: rightRoundedRectPath(fX, yBar, Math.max(0.5, fW), barH, 4),
+                fill: frontierColor,
+              }));
+            } else if (it.lite > 0) {
+              svg.appendChild(svgEl("path", {
+                d: rightRoundedRectPath(pad.left, yBar, Math.max(0.5, totalW), barH, 4),
+                fill: liteColor,
+              }));
+            } else if (it.frontier > 0) {
+              svg.appendChild(svgEl("path", {
+                d: rightRoundedRectPath(pad.left, yBar, Math.max(0.5, totalW), barH, 4),
+                fill: frontierColor,
+              }));
+            }
+          } else if (it.value > 0) {
+            const w = (it.value / scale.max) * plotW;
+            svg.appendChild(svgEl("path", {
+              d: rightRoundedRectPath(pad.left, yBar, Math.max(0.5, w), barH, 4),
+              fill: secColor,
+            }));
+          }
+
+          const valLbl = svgEl("text", {
+            x: pad.left + (total / scale.max) * plotW + 6,
+            y: yRow + rowH / 2 + 3.5,
+            "text-anchor": "start",
+            fill: secColor,
+            "font-size": 10,
+          });
+          valLbl.textContent = fmtInt(total);
+          svg.appendChild(valLbl);
+
+          const hl = svgEl("rect", {
+            x: 0,
+            y: yRow,
+            width: width,
+            height: rowH,
+            fill: "transparent",
+            class: "hit-slot",
+            tabindex: 0,
+            role: "button",
+            "aria-label": it.ariaText,
+          });
+
+          function showTip() {
+            hl.setAttribute("fill", hoverColor);
+            attachTooltip(host, tip, pad.left + plotW / 2, Math.max(2, yRow - 4), it.tipTitle, it.tipRows);
+          }
+
+          function hideTip() {
+            hl.setAttribute("fill", "transparent");
+            tip.classList.add("hidden");
+          }
+
+          hl.addEventListener("mouseenter", showTip);
+          hl.addEventListener("focus", showTip);
+          hl.addEventListener("mouseleave", hideTip);
+          hl.addEventListener("blur", hideTip);
+          svg.appendChild(hl);
+        });
+
+        host.appendChild(svg);
+        host.appendChild(tip);
+      }
+
+      function renderHeader(data) {
+        elVersion.textContent = data.version ? "v" + data.version : "";
+        const cfg = data.config || {};
+        const parts = [];
+        if (cfg.lite_model) parts.push("lite: " + cfg.lite_model);
+        if (cfg.frontier_model) parts.push("frontier: " + cfg.frontier_model);
+        if (cfg.route_mode) parts.push("mode: " + cfg.route_mode);
+        elConfigMeta.textContent = parts.join(" · ") || "Local proxy";
+        elUpdated.textContent = fmtClock(data.generated_at);
+      }
+
+      function showBanner(title, bodyText, extraBuilder) {
+        elBody.classList.add("hidden");
+        elBanner.classList.remove("hidden");
+        elStateTitle.textContent = title;
+        elStateBody.textContent = bodyText;
+        clearNode(elStateExtra);
+        if (extraBuilder) extraBuilder(elStateExtra);
+      }
+
+      function renderLogOff(data) {
+        const counts = data.live_counts || {};
+        const liteReq = counts.lite_requests || 0;
+        const frontierReq = counts.frontier_requests || 0;
+        const liteErr = counts.lite_errors || 0;
+        const frontierErr = counts.frontier_errors || 0;
+        const total = liteReq + frontierReq;
+
+        showBanner(
+          "Turn logging is off",
+          "Live counters for this proxy process are shown below.",
+          function (container) {
+            const p = el("p");
+            p.appendChild(document.createTextNode("Restart ThetaRelay without "));
+            p.appendChild(el("span", "code-inline", "THETARELAY_TURN_LOG=off"));
+            p.appendChild(document.createTextNode(" to turn history on."));
+            container.appendChild(p);
+
+            const dl = el("dl", "kv");
+            const pairs = [
+              ["Total requests (this process)", fmtInt(total)],
+              ["Lite requests", fmtInt(liteReq)],
+              ["Frontier requests", fmtInt(frontierReq)],
+              ["Lite errors", fmtInt(liteErr) + " errors"],
+              ["Frontier errors", fmtInt(frontierErr) + " errors"],
+            ];
+            pairs.forEach(function (pair) {
+              dl.appendChild(el("dt", "", pair[0]));
+              dl.appendChild(el("dd", "", pair[1]));
+            });
+            container.appendChild(dl);
+          }
+        );
+      }
+
+      function renderTiles(totals) {
+        const host = document.getElementById("stat-tiles");
+        clearNode(host);
+        const unpriced = (totals.unpriced_frontier || 0) + (totals.unpriced_lite || 0);
+      const noCost = unpriced > 0 && !totals.cost_usd;
+      document.getElementById("cost-sub").textContent = noCost
+        ? "No request in this range reported a cost."
+        : "Reported USD spend by tier.";
+        const totalPrompt =
+          (totals.input_tokens || 0) +
+          (totals.cached_tokens || 0) +
+          (totals.cache_write_tokens || 0);
+
+        const costSubs = [];
+        if (unpriced > 0) {
+          costSubs.push(unpriced + (unpriced === 1 ? " request" : " requests") + " had no reported cost");
+        } else {
+          costSubs.push("Includes triage, stop checks, discarded lite");
+        }
+
+        let savingVal = "n/a";
+        const savingSubs = [];
+        if (totals.saving_pct !== null && totals.saving_pct !== undefined) {
+          savingVal = totals.saving_pct.toFixed(1) + "%";
+          if (totals.estimate_usd !== null && totals.estimate_usd !== undefined) {
+            savingSubs.push("Frontier-only est. " + fmtUsd(totals.estimate_usd));
+          }
+          if (totals.saving_note) savingSubs.push(totals.saving_note);
+        } else if (totals.saving_note) {
+          savingSubs.push(totals.saving_note);
+        } else {
+          savingSubs.push("No savings estimate available");
+        }
+
+        const errCount = totals.errors || 0;
+        const errWord = errCount === 1 ? "1 error" : fmtInt(errCount) + " errors";
+        const errPct = totals.requests > 0 ? ((errCount / totals.requests) * 100).toFixed(1) + "% of requests" : "No errors";
+
+        const specs = [
+          {
+            label: "Requests",
+            value: fmtInt(totals.requests),
+            subs: [fmtInt(totals.lite_requests) + " lite · " + fmtInt(totals.frontier_requests) + " frontier"],
+          },
+          {
+            label: "Handled by lite",
+            value: fmtPct(totals.lite_share),
+            subs: [fmtInt(totals.lite_requests) + " of " + fmtInt(totals.requests) + " requests"],
+          },
+          {
+            label: "Reported cost",
+            value: noCost ? "n/a" : fmtUsd(totals.cost_usd),
+            subs: costSubs,
+          },
+          {
+            label: "Estimated saving",
+            value: savingVal,
+            subs: savingSubs,
+          },
+          {
+            label: "Prompt cache hit",
+            value: fmtPct(totals.cache_hit),
+            subs: [fmtCompact(totals.cached_tokens) + " / " + fmtCompact(totalPrompt) + " prompt tokens"],
+          },
+          {
+            label: "Errors",
+            value: errWord,
+            subs: [errCount > 0 ? errPct : "HTTP 4xx and 5xx replies"],
+          },
+        ];
+
+        specs.forEach(function (spec) {
+          const tile = el("div", "tile");
+          tile.appendChild(el("div", "tile-label", spec.label));
+          tile.appendChild(el("div", "tile-value", spec.value));
+          spec.subs.forEach(function (line) {
+            tile.appendChild(el("div", "tile-sub", line));
+          });
+          host.appendChild(tile);
+        });
+      }
+
+      function renderSeriesCharts(data) {
+        const series = data.series || [];
+        const bucketWord = currentRange === "24h" ? "hour" : "bucket";
+        document.getElementById("sub-requests").textContent = "Requests per " + bucketWord + " by tier.";
+
+        const reqData = series.map(function (b) {
+          const total = b.lite + b.frontier;
+          const rows = [
+            ["Lite", fmtInt(b.lite)],
+            ["Frontier", fmtInt(b.frontier)],
+            ["Total", fmtInt(total)],
+            ["Errors", fmtInt(b.errors) + " errors"],
+          ];
+          return {
+            label: b.label,
+            bottom: b.lite,
+            top: b.frontier,
+            tipTitle: b.label,
+            tipRows: rows,
+            ariaText: b.label + ": lite " + b.lite + ", frontier " + b.frontier + ", errors " + b.errors,
+          };
+        });
+
+        registerChart("chart-requests", function (host) {
+          drawColumnChart(host, {
+            data: reqData,
+            stacked: true,
+            yFmt: function (v) { return fmtCompact(v); },
+            ariaLabel: "Requests over time",
+          });
+        });
+
+        buildTable(
+          document.getElementById("table-requests"),
+          ["Bucket", "Lite", "Frontier", "Total", "Errors"],
+          series.map(function (b) {
+            return [b.label, fmtInt(b.lite), fmtInt(b.frontier), fmtInt(b.lite + b.frontier), fmtInt(b.errors)];
+          }),
+          [false, true, true, true, true]
+        );
+
+        const costData = series.map(function (b) {
+          const total = b.cost_lite + b.cost_frontier;
+          return {
+            label: b.label,
+            bottom: b.cost_lite,
+            top: b.cost_frontier,
+            tipTitle: b.label,
+            tipRows: [
+              ["Lite", fmtUsd(b.cost_lite)],
+              ["Frontier", fmtUsd(b.cost_frontier)],
+              ["Total", fmtUsd(total)],
+            ],
+            ariaText: b.label + ": lite " + fmtUsd(b.cost_lite) + ", frontier " + fmtUsd(b.cost_frontier),
+          };
+        });
+
+        registerChart("chart-cost", function (host) {
+          drawColumnChart(host, {
+            data: costData,
+            stacked: true,
+            integer: false,
+            leftPad: 52,
+            yFmt: fmtUsdAxis,
+            ariaLabel: "Reported cost over time",
+          });
+        });
+
+        buildTable(
+          document.getElementById("table-cost"),
+          ["Bucket", "Lite", "Frontier", "Total"],
+          series.map(function (b) {
+            return [b.label, fmtUsd(b.cost_lite), fmtUsd(b.cost_frontier), fmtUsd(b.cost_lite + b.cost_frontier)];
+          }),
+          [false, true, true, true]
+        );
+
+        const tokenSpecs = [
+          { id: "chart-tok-input", key: "input", title: "Uncached input" },
+          { id: "chart-tok-cached", key: "cached", title: "Cache reads" },
+          { id: "chart-tok-write", key: "cache_write", title: "Cache writes" },
+          { id: "chart-tok-output", key: "output", title: "Output" },
+        ];
+        tokenSpecs.forEach(function (spec) {
+          const tData = series.map(function (b) {
+            const v = b[spec.key] || 0;
+            return {
+              label: b.label,
+              value: v,
+              tipTitle: b.label,
+              tipRows: [[spec.title, fmtInt(v)]],
+              ariaText: b.label + ": " + spec.title + " " + fmtInt(v),
+            };
+          });
+          registerChart(spec.id, function (host) {
+            drawColumnChart(host, {
+              data: tData,
+              stacked: false,
+              height: 125,
+              targetTicks: 3,
+              yFmt: function (v) { return fmtCompact(v); },
+              ariaLabel: spec.title + " tokens over time",
+            });
+          });
+        });
+
+        buildTable(
+          document.getElementById("table-tokens"),
+          ["Bucket", "Uncached input", "Cache reads", "Cache writes", "Output"],
+          series.map(function (b) {
+            return [b.label, fmtInt(b.input), fmtInt(b.cached), fmtInt(b.cache_write), fmtInt(b.output)];
+          }),
+          [false, true, true, true, true]
+        );
+      }
+
+      function renderDistributions(data) {
+        const pe = data.p_easy || { threshold: 0.7, count: 0, bins: [] };
+        document.getElementById("sub-peasy").textContent =
+          fmtInt(pe.count) + " scored requests across 10 bins; threshold " + Number(pe.threshold).toFixed(2) + ".";
+
+        const binData = (pe.bins || []).map(function (b) {
+          const rangeText = b.low.toFixed(1) + "–" + b.high.toFixed(1);
+          return {
+            label: b.low.toFixed(1),
+            value: b.count,
+            tipTitle: "P(easy) " + rangeText,
+            tipRows: [["Requests", fmtInt(b.count)]],
+            ariaText: "P(easy) " + rangeText + ": " + b.count + " requests",
+          };
+        });
+
+        registerChart("chart-peasy", function (host) {
+          if (!pe.count) {
+            clearNode(host);
+            host.appendChild(el("p", "empty-note", "No judge P(easy) scores in this range."));
+            return;
+          }
+          drawColumnChart(host, {
+            data: binData,
+            stacked: false,
+            minLabelPx: 32,
+            thresholdLine: pe.threshold,
+            yFmt: function (v) { return fmtCompact(v); },
+            ariaLabel: "P(easy) histogram",
+          });
+        });
+
+        buildTable(
+          document.getElementById("table-peasy"),
+          ["Bin", "Requests"],
+          (pe.bins || []).map(function (b) {
+            return [b.low.toFixed(1) + "–" + b.high.toFixed(1), fmtInt(b.count)];
+          }),
+          [false, true]
+        );
+
+        const reasonEntries = Object.entries(data.reasons || {});
+        const reasonItems = reasonEntries.map(function (entry) {
+          return {
+            label: entry[0],
+            value: entry[1],
+            tipTitle: entry[0],
+            tipRows: [["Count", fmtInt(entry[1])]],
+            ariaText: entry[0] + ": " + entry[1],
+          };
+        });
+
+        registerChart("chart-reasons", function (host) {
+          drawHorizontalChart(host, {
+            items: reasonItems,
+            stacked: false,
+            emptyText: "No routing reasons recorded.",
+            ariaLabel: "Routing reasons",
+          });
+        });
+
+        buildTable(
+          document.getElementById("table-reasons"),
+          ["Reason", "Count"],
+          reasonEntries.map(function (entry) {
+            return [entry[0], fmtInt(entry[1])];
+          }),
+          [false, true]
+        );
+
+        const sg = data.step_groups || {};
+        const stepItems = STEP_ORDER.map(function (name) {
+          const row = sg[name] || { lite: 0, frontier: 0 };
+          const total = row.lite + row.frontier;
+          return {
+            label: name,
+            lite: row.lite,
+            frontier: row.frontier,
+            tipTitle: name,
+            tipRows: [
+              ["Lite", fmtInt(row.lite)],
+              ["Frontier", fmtInt(row.frontier)],
+              ["Total", fmtInt(total)],
+            ],
+            ariaText: name + ": lite " + row.lite + ", frontier " + row.frontier,
+          };
+        });
+        const anySteps = stepItems.some(function (it) { return it.lite + it.frontier > 0; });
+
+        registerChart("chart-steps", function (host) {
+          drawHorizontalChart(host, {
+            items: anySteps ? stepItems : [],
+            stacked: true,
+            emptyText: "No step groups recorded for HTTP 200 replies.",
+            ariaLabel: "Step groups by tier",
+          });
+        });
+
+        buildTable(
+          document.getElementById("table-steps"),
+          ["Group", "Lite", "Frontier", "Total"],
+          stepItems.map(function (it) {
+            return [it.label, fmtInt(it.lite), fmtInt(it.frontier), fmtInt(it.lite + it.frontier)];
+          }),
+          [false, true, true, true]
+        );
+      }
+
+      function renderTables(data) {
+        const lat = data.latency || {};
+        const latRows = [
+          ["Lite (HTTP 200)", lat.lite],
+          ["Frontier (HTTP 200)", lat.frontier],
+          ["Judge", lat.judge],
+        ].map(function (pair) {
+          const s = pair[1] || { count: 0, p50: null, p95: null };
+          return [pair[0], fmtInt(s.count), fmtMs(s.p50), fmtMs(s.p95)];
+        });
+        buildTable(
+          document.getElementById("table-latency"),
+          ["Stage", "Count", "p50", "p95"],
+          latRows,
+          [false, true, true, true]
+        );
+
+        const models = data.models || [];
+        buildTable(
+          document.getElementById("table-models"),
+          ["Tier", "Model", "Requests", "Errors", "Tokens", "Cost", "p50"],
+          models.map(function (m) {
+            const tierNode = el("span", "tier-cell");
+            if (m.tier === "lite" || m.tier === "frontier") {
+              tierNode.appendChild(el("span", "swatch swatch-" + m.tier));
+            }
+            tierNode.appendChild(document.createTextNode(m.tier));
+            return [
+              tierNode,
+              el("span", "mono", m.model),
+              fmtInt(m.requests),
+              m.errors > 0 ? fmtInt(m.errors) + " errors" : "0",
+              fmtCompact(m.tokens),
+              fmtUsd(m.cost_usd),
+              fmtMs(m.p50_ms),
+            ];
+          }),
+          [false, false, true, true, true, true, true]
+        );
+
+        const q = data.quality || {};
+        const dlQuality = document.getElementById("dl-quality");
+        clearNode(dlQuality);
+        const shadowMatchText =
+          (q.shadow_compared || 0) > 0
+            ? fmtInt(q.shadow_matched) + " of " + fmtInt(q.shadow_compared)
+            : "0";
+        const qualityRows = [
+          ["Lite fallbacks after upstream failure", fmtInt(q.lite_failed || 0)],
+          ["Lite reply discarded by guard", fmtInt(q.guard_discards || 0)],
+          ["Stop checks confirmed done", fmtInt(q.stop_done || 0)],
+          ["Stop checks continued on frontier", fmtInt(q.stop_continued || 0)],
+          ["Streams cut short", fmtInt(q.streams_cut || 0)],
+          ["Triage handed to lite (easy)", fmtInt(q.triage_easy || 0)],
+          ["Triage answered by frontier", fmtInt(q.triage_did_step || 0)],
+          ["Shadow replies that matched", shadowMatchText],
+          ["Shadow comparison errors", fmtInt(q.shadow_errors || 0)],
+        ];
+        qualityRows.forEach(function (pair) {
+          dlQuality.appendChild(el("dt", "", pair[0]));
+          dlQuality.appendChild(el("dd", "", pair[1]));
+        });
+
+        const ec = data.extra_costs || {};
+        buildTable(
+          document.getElementById("table-extra-costs"),
+          ["Component", "Included in reported cost", "Cost"],
+          [
+            ["Triage calls", "Yes", fmtUsd(ec.triage_usd || 0)],
+            ["Stop checks", "Yes", fmtUsd(ec.stop_check_usd || 0)],
+            ["Discarded lite replies", "Yes", fmtUsd(ec.discarded_lite_usd || 0)],
+            ["Shadow calls", "No", fmtUsd(ec.shadow_usd || 0)],
+          ],
+          [false, false, true]
+        );
+
+        const convs = data.conversations || [];
+        buildTable(
+          document.getElementById("table-conversations"),
+          ["Conversation", "Requests", "Lite share", "Cost", "Last seen"],
+          convs.map(function (c) {
+            return [
+              el("span", "mono", c.id),
+              fmtInt(c.requests),
+              fmtPct(c.lite_share),
+              fmtUsd(c.cost_usd),
+              fmtTimeShort(c.last_ts),
+            ];
+          }),
+          [false, true, true, true, false]
+        );
+      }
+
+      function render(data) {
+        latestData = data;
+        renderHeader(data);
+
+        if (data.log === "off") {
+          renderLogOff(data);
+          return;
+        }
+
+        const totals = data.totals || {};
+        if (!totals.requests) {
+          const skipText =
+            data.skipped_lines > 0
+              ? " (" + fmtInt(data.skipped_lines) + " malformed lines were skipped.)"
+              : "";
+          showBanner(
+            "No requests in this range",
+            "Try a wider range, or send requests through the proxy." + skipText
+          );
+          return;
+        }
+
+        elBanner.classList.add("hidden");
+        elBody.classList.remove("hidden");
+
+        if (data.skipped_lines > 0) {
+          elSkipped.textContent =
+            fmtInt(data.skipped_lines) +
+            (data.skipped_lines === 1 ? " line was" : " lines were") +
+            " skipped while reading the turn log (invalid JSON).";
+          elSkipped.classList.remove("hidden");
+        } else {
+          elSkipped.classList.add("hidden");
+        }
+
+        renderTiles(totals);
+        renderSeriesCharts(data);
+        renderDistributions(data);
+        renderTables(data);
+      }
+
+      function fetchDashboard() {
+        if (activeController) {
+          activeController.abort();
+        }
+        const controller = new AbortController();
+        activeController = controller;
+        const seq = ++requestSeq;
+
+        if (!latestData) {
+          showBanner("Loading", "Reading turn log metrics...");
+        }
+
+        fetch("/dashboard/data?range=" + encodeURIComponent(currentRange), {
+          cache: "no-store",
+          signal: controller.signal,
+        })
+          .then(function (resp) {
+            if (!resp.ok) {
+              throw new Error("Server returned HTTP " + resp.status);
+            }
+            return resp.json();
+          })
+          .then(function (data) {
+            if (seq !== requestSeq) return;
+            render(data);
+          })
+          .catch(function (err) {
+            if (seq !== requestSeq) return;
+            if (err && err.name === "AbortError") return;
+            showBanner(
+              "Could not load metrics",
+              err && err.message ? err.message : "Network error while fetching dashboard data.",
+              function (container) {
+                const retry = el("button", "btn", "Retry");
+                retry.type = "button";
+                retry.addEventListener("click", fetchDashboard);
+                container.appendChild(retry);
+              }
+            );
+          });
+      }
+
+      elRangeGroup.addEventListener("click", function (ev) {
+        const btn = ev.target.closest("button[data-range]");
+        if (!btn) return;
+        const next = btn.dataset.range;
+        if (!VALID_RANGES.has(next)) return;
+        currentRange = next;
+        writeRangeToHash(currentRange);
+        syncRangeButtons();
+        fetchDashboard();
+      });
+
+      elRefresh.addEventListener("click", fetchDashboard);
+
+      window.addEventListener("hashchange", function () {
+        const fromHash = readRangeFromHash();
+        if (fromHash !== currentRange) {
+          currentRange = fromHash;
+          syncRangeButtons();
+          fetchDashboard();
+        }
+      });
+
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+        if (latestData) {
+          chartDrawers.forEach(function (drawer, host) {
+            drawer(host);
+          });
+        }
+      });
+
+      syncRangeButtons();
+      observeCharts();
+      fetchDashboard();
+    })();
+  </script>
+</body>
+</html>

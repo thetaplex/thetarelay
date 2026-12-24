@@ -117,3 +117,89 @@ The system SHALL NOT write request headers, API keys or credentials to the turn 
 
 - **WHEN** the client sends `x-api-key: sk-client`
 - **THEN** no turn log line contains `sk-client`
+
+### Requirement: On by default
+
+When `THETARELAY_TURN_LOG` is unset, the proxy SHALL write the turn log to
+`~/.local/state/thetarelay/turns.jsonl`, or to `$XDG_STATE_HOME/thetarelay/turns.jsonl` when
+`XDG_STATE_HOME` holds an absolute path. The proxy SHALL print the turn log path at start and
+SHALL expand `~` in a custom path.
+
+#### Scenario: Default path without XDG_STATE_HOME
+
+- **WHEN** `THETARELAY_TURN_LOG` and `XDG_STATE_HOME` are unset
+- **THEN** the proxy writes turn log lines to `~/.local/state/thetarelay/turns.jsonl` and
+  prints that path at start
+
+#### Scenario: Default path with absolute XDG_STATE_HOME
+
+- **WHEN** `THETARELAY_TURN_LOG` is unset and `XDG_STATE_HOME` is `/var/state`
+- **THEN** the proxy writes turn log lines to `/var/state/thetarelay/turns.jsonl`
+
+#### Scenario: Relative XDG_STATE_HOME is ignored
+
+- **WHEN** `THETARELAY_TURN_LOG` is unset and `XDG_STATE_HOME` is `relative/state`
+- **THEN** the proxy ignores `XDG_STATE_HOME` and uses `~/.local/state/thetarelay/turns.jsonl`
+
+#### Scenario: Custom path expands tilde
+
+- **WHEN** `THETARELAY_TURN_LOG` is `~/logs/turns.jsonl`
+- **THEN** the proxy expands `~` and writes turn log lines to that file
+
+### Requirement: Off switch
+
+When `THETARELAY_TURN_LOG` is `off` or empty, the proxy SHALL NOT create or write a turn log
+file.
+
+#### Scenario: Turned off with off
+
+- **WHEN** `THETARELAY_TURN_LOG=off`
+- **THEN** the proxy writes no turn log file
+
+#### Scenario: Turned off with empty value
+
+- **WHEN** `THETARELAY_TURN_LOG` is empty
+- **THEN** the proxy writes no turn log file
+
+### Requirement: Text fields opt-in
+
+When `THETARELAY_TURN_LOG_TEXT` is unset or `false`, the system SHALL omit `triage_hint` and
+SHALL write `null` for each shadow call's `target`, including when `THETARELAY_TURN_LOG` sets
+a custom path. `shadow.match` SHALL still compare the real targets. When
+`THETARELAY_TURN_LOG_TEXT=true`, the system SHALL record `triage_hint` and shadow call `target`
+values.
+
+#### Scenario: Default omits triage_hint
+
+- **WHEN** `THETARELAY_TURN_LOG_TEXT` is unset and a triaged frontier reply returns
+  `<EASY>read foo.py</EASY>`
+- **THEN** the turn log line has `"triage_verdict": "easy"` and no `triage_hint` field
+
+#### Scenario: Default sets shadow target to null while matching real targets
+
+- **WHEN** `THETARELAY_TURN_LOG_TEXT` is unset and both frontier and shadow replies call `read`
+  on `a.py`
+- **THEN** each call entry in `shadow` has `"target": null` and `shadow.match` is `true`
+
+#### Scenario: Opt-in writes text fields
+
+- **WHEN** `THETARELAY_TURN_LOG_TEXT=true`
+- **THEN** triaged handoffs record `triage_hint` and shadow calls record `target` (up to 200
+  characters)
+
+### Requirement: Rotation of default file only
+
+When the default turn log file grows above 50 MB, the proxy SHALL rename it to `turns.jsonl.1`
+(replacing any older `turns.jsonl.1`) and write new lines to a fresh `turns.jsonl`. The proxy
+SHALL NOT rotate a log file at a path set in `THETARELAY_TURN_LOG`.
+
+#### Scenario: Default file rotates above 50 MB
+
+- **WHEN** the default `turns.jsonl` exceeds 50 MB and a new request finishes
+- **THEN** the proxy renames `turns.jsonl` to `turns.jsonl.1`, replacing any older `.1`, and
+  writes the new line to `turns.jsonl`
+
+#### Scenario: Custom path is never rotated
+
+- **WHEN** `THETARELAY_TURN_LOG` names a custom file that exceeds 50 MB
+- **THEN** the proxy keeps appending to that file and creates no `.1` file

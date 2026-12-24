@@ -151,7 +151,13 @@ def run_claude(work: Path, out: Path) -> dict[str, Any]:
 
 
 def start_proxy(arm_env: dict[str, str], turn_log: Path) -> subprocess.Popen[bytes]:
-    env = {**os.environ, **PI_ENV, **arm_env, "THETARELAY_TURN_LOG": str(turn_log)}
+    env = {
+        **os.environ,
+        **PI_ENV,
+        **arm_env,
+        "THETARELAY_TURN_LOG": str(turn_log),
+        "THETARELAY_TURN_LOG_TEXT": "true",
+    }
     proc = subprocess.Popen(
         ["uv", "run", "--extra", "headroom", "thetarelay", "proxy", "--port", str(PORT)],
         cwd=REPO,

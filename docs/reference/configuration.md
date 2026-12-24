@@ -60,7 +60,7 @@ The lite tier takes the easy requests. It can be a local server (Ollama) or a ho
 | `THETARELAY_ROUTE_MODE` | `judge` for recognized OpenAI frontier IDs, `hybrid` otherwise | `hybrid`: the judge can pick lite directly. Otherwise the frontier model can answer or hand off with `<EASY>instruction</EASY>`. `judge`: no frontier triage. `triage`: let the frontier model decide without the judge. Requests that end with the user's own message skip triage. `random`, `lite`, and `frontier` are evaluation baselines. See [Routing flow](routing-flow.md). |
 | `THETARELAY_RANDOM_LITE_SHARE` | `0.5` | Probability of choosing the lite tier in `random` mode after the size and recent-failure checks. |
 | `THETARELAY_LITE_GUARD` | `off` | `irreversible`: a lite reply with an irreversible step or a malformed tool call is discarded and the frontier tier is asked instead. `writes`: also discards file-editing steps. `off`: lite replies are not checked. While the guard is on, calls to tools that have no function name (such as OpenAI `custom` tools) count as malformed. |
-| `THETARELAY_SHADOW_SHARE` | `0.0` | Share (0 to 1) of eligible frontier requests to also send to the lite tier. Needs `THETARELAY_TURN_LOG`. The agent does not see the lite reply. Each shadow adds a lite request. See [Shadow mode](../how-to/compare-in-shadow-mode.md). |
+| `THETARELAY_SHADOW_SHARE` | `0.0` | Share (0 to 1) of eligible frontier requests to also send to the lite tier. Needs the turn log, which is on by default, so values above 0 send shadow requests without setting `THETARELAY_TURN_LOG`. The agent does not see the lite reply. Each shadow adds a lite request, which can add cost on a paid tier. See [Shadow mode](../how-to/compare-in-shadow-mode.md). |
 
 ## Headroom compression
 
@@ -76,4 +76,5 @@ Compression can change earlier messages and reduce prompt-cache reuse. Use
 | Variable | Default | Description |
 |---|---|---|
 | `THETARELAY_DEBUG` | `false` | Prints one line to standard error for each request. |
-| `THETARELAY_TURN_LOG` | Empty (off) | Path of a JSON Lines file. ThetaRelay appends one line for each request. See [HTTP API](http-api.md#turn-log). |
+| `THETARELAY_TURN_LOG` | `~/.local/state/thetarelay/turns.jsonl` (or `$XDG_STATE_HOME/thetarelay/turns.jsonl`) | Path of a JSON Lines file. ThetaRelay appends one line for each request and prints the path at start. Uses `$XDG_STATE_HOME` when it holds an absolute path. Rotates the default file above 50 MB into `turns.jsonl.1` (replaces an older `.1`). Never rotates a path you set. Expands `~`. Set `off` or empty to turn the log off. See [HTTP API](http-api.md#turn-log). |
+| `THETARELAY_TURN_LOG_TEXT` | `false` | When `true`, also writes `triage_hint` and shadow call `target` text to the turn log. These fields can hold paths, commands or secrets. When `false`, `triage_hint` is absent and `target` is `null`, even for a path you set. `shadow.match` still compares the real targets. |

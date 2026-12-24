@@ -33,5 +33,5 @@ with `→ lite` or `→ frontier`.
 
 ## See your savings
 
-Set `THETARELAY_TURN_LOG=turns.jsonl` when you start the proxy, then run
-`uvx thetarelay report turns.jsonl`. See [Check your savings](check-your-savings.md).
+Run `uvx thetarelay report`, or open `http://127.0.0.1:8788/dashboard` while the proxy runs.
+See [Check your savings](check-your-savings.md).

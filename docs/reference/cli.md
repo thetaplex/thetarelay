@@ -26,7 +26,7 @@ costs count as zero in the total. See [How to check your savings](../how-to/chec
 
 | Argument or option | Value | Default |
 |---|---|---|
-| `PATH` | Turn log file (`THETARELAY_TURN_LOG`) | Required |
+| `PATH` | Turn log file (`THETARELAY_TURN_LOG`) | Default log (`~/.local/state/thetarelay/turns.jsonl` or `$XDG_STATE_HOME/thetarelay/turns.jsonl`) and its rotated `.1` file |
 | `--frontier-model` | Model to price the estimate against | Most common frontier model in the log |
 | `--offline` | Flag. Does not fetch prices from OpenRouter. | Fetches prices |
 | `--price-input` | Input price, USD per million tokens | None |
@@ -57,7 +57,7 @@ values. It skips lines with invalid JSON and counts them separately.
 `prices_source` and `price_error`.
 
 ```sh
-thetarelay report turns.jsonl --offline --price-input 5 --price-output 25
+thetarelay report --offline --price-input 5 --price-output 25
 ```
 
 ## `just` recipes

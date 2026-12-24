@@ -73,6 +73,7 @@ def start_proxy(env: dict[str, str], turn_log: Path) -> subprocess.Popen[bytes]:
         **os.environ,
         **env,
         "THETARELAY_TURN_LOG": str(turn_log),
+        "THETARELAY_TURN_LOG_TEXT": "true",
     }
     proc = subprocess.Popen(
         ["uv", "run", "--extra", "headroom", "thetarelay", "proxy", "--port", str(PORT)],

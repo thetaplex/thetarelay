@@ -1,16 +1,17 @@
 # How to check your savings
 
 Use the turn log to compare request counts, cache use and costs. The report estimates what the
-same requests would have cost on the frontier model alone.
+same requests would have cost on the frontier model alone. To view totals in a browser while
+the proxy runs, see [Use the dashboard](use-the-dashboard.md).
 
-1. Set the path of the turn log, then start the proxy with your usual provider settings:
+1. Start the proxy with your usual provider settings:
 
    ```sh
-   export THETARELAY_TURN_LOG=turns.jsonl
    uvx thetarelay proxy
    ```
 
-   Keep the log private. It can contain triage instructions, file paths or shell commands.
+   The turn log is on by default and writes to `~/.local/state/thetarelay/turns.jsonl` (or
+   under `$XDG_STATE_HOME`). The proxy prints the exact path at start. Keep the log private.
    See [Turn log](../reference/http-api.md#turn-log).
 
 2. Use your coding agent through ThetaRelay as usual. See
@@ -19,8 +20,11 @@ same requests would have cost on the frontier model alone.
 3. Run the report:
 
    ```sh
-   uvx thetarelay report turns.jsonl
+   uvx thetarelay report
    ```
+
+   With no path, `thetarelay report` reads the default log and its rotated `.1` file. Pass a
+   file path if you logged to a custom `THETARELAY_TURN_LOG`.
 
 4. Read the totals. The report lists requests and token counts for each tier. Use `--json` if
    you want to read the same data in a script.
@@ -48,7 +52,7 @@ number of tokens. It may also read more or fewer tokens from the cache. For a me
 Give the prices yourself. The units are USD for one million tokens. `--offline` stops the price lookup:
 
 ```sh
-uvx thetarelay report turns.jsonl --offline --price-input 5 --price-output 25
+uvx thetarelay report --offline --price-input 5 --price-output 25
 ```
 
 Add `--price-cache-read` and `--price-cache-write` if you know them. Without them, ThetaRelay

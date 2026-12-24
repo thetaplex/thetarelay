@@ -12,17 +12,19 @@ import os
 import random
 import re
 import sys
+import threading
 import time
 from collections import Counter
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime
-from typing import Any
+from pathlib import Path
+from typing import Annotated, Any, Literal
 
 import httpx
-from fastapi import FastAPI, Request, Response
-from fastapi.responses import StreamingResponse
+from fastapi import FastAPI, Query, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse, StreamingResponse
 
-from . import __version__
+from . import __version__, dashboard, report
 from .bedrock import is_bedrock_url, send_bedrock
 from .config import ANTHROPIC_VERSION, RouterConfig, is_anthropic_url
 from .router import Decision, conversation_key, decide, events, request_chars
@@ -38,6 +40,12 @@ _DROP_RESPONSE_HEADERS = frozenset(
 )
 _CREDENTIAL_HEADERS = frozenset({"authorization", "x-api-key"})
 _PATHS = {"anthropic": "/v1/messages", "openai": "/v1/chat/completions"}
+_DASHBOARD_PATH = Path(__file__).with_name("dashboard.html")
+_DASHBOARD_CSP = (
+    "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
+    "connect-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+)
+_PRICE_FAIL_TTL = 600.0
 
 
 TRIAGE_NOTE = (
@@ -491,12 +499,27 @@ class StreamUsage:
                 self.usage.update({k: v for k, v in u.items() if v is not None})
 
 
+def _redact_turn_record(record: dict[str, Any]) -> dict[str, Any]:
+    """Return a copy without model-written triage hints or shadow call targets."""
+    out = {k: v for k, v in record.items() if k != "triage_hint"}
+    shadow = out.get("shadow")
+    if isinstance(shadow, dict):
+        sh = dict(shadow)
+        for key in ("frontier", "lite"):
+            calls = sh.get(key)
+            if isinstance(calls, list):
+                sh[key] = [{**c, "target": None} if isinstance(c, dict) else c for c in calls]
+        out["shadow"] = sh
+    return out
+
+
 class TurnRecorder:
     """Writes the turn log, the debug line and the per-tier counters."""
 
     def __init__(self, cfg: RouterConfig) -> None:
         self.cfg = cfg
         self.counts: Counter[str] = Counter()
+        self._warned = False
 
     def record(self, record: dict[str, Any]) -> None:
         self.counts[f"{record['tier']}_requests"] += 1
@@ -513,13 +536,23 @@ class TurnRecorder:
             )
         if not self.cfg.turn_log_path:
             return
+        to_write = record if self.cfg.turn_log_text else _redact_turn_record(record)
+        path = Path(self.cfg.turn_log_path)
         try:
+            if self.cfg.turn_log_max_bytes > 0:
+                path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                # ponytail: two proxies rotating at the same moment can drop the older file;
+                # add a lock if that matters.
+                if path.exists() and path.stat().st_size > self.cfg.turn_log_max_bytes:
+                    path.replace(Path(f"{path}.1"))
             # ponytail: blocking append per request; fine for one developer, queue it if hot.
-            fd = os.open(self.cfg.turn_log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+            fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
             with os.fdopen(fd, "a", encoding="utf-8") as fh:
-                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+                fh.write(json.dumps(to_write, ensure_ascii=False) + "\n")
         except OSError as exc:
-            logger.warning("Could not write turn log: %s", exc)
+            if not self._warned:
+                self._warned = True
+                logger.warning("Could not write turn log: %s", exc)
 
 
 def create_app(config: RouterConfig | None = None) -> FastAPI:
@@ -555,6 +588,36 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
     app.state.recorder = recorder
     app.state.shadow_tasks = shadow_tasks
     app.state.headroom_middleware_active = False
+    app.state.price_client = None
+    price_lock = threading.Lock()
+    price_ok: dict[str, dict[str, float]] = {}
+    price_fail: dict[str, tuple[float, str]] = {}
+
+    def lookup_prices(model: str) -> tuple[dict[str, float] | None, str | None]:
+        with price_lock:
+            if model in price_ok:
+                return price_ok[model], None
+            if model in price_fail:
+                failed_at, reason = price_fail[model]
+                if time.monotonic() - failed_at < _PRICE_FAIL_TTL:
+                    return None, reason
+        try:
+            client: httpx.Client | None = app.state.price_client
+            if client is not None:
+                fetched = report.fetch_prices(model, client)
+            else:
+                with httpx.Client(timeout=5.0) as http:
+                    fetched = report.fetch_prices(model, http)
+        except (httpx.HTTPError, LookupError, KeyError, ValueError, AttributeError) as exc:
+            reason = str(exc) or type(exc).__name__
+            with price_lock:
+                price_fail[model] = (time.monotonic(), reason)
+            return None, reason
+        with price_lock:
+            price_ok[model] = fetched
+            price_fail.pop(model, None)
+        return fetched, None
+
     if cfg.host not in ("127.0.0.1", "localhost", "::1") and (
         cfg.frontier_api_key or cfg.lite_api_key
     ):
@@ -602,6 +665,72 @@ def create_app(config: RouterConfig | None = None) -> FastAPI:
             },
             "counts": dict(recorder.counts),
         }
+
+    @app.get("/dashboard")
+    def dashboard_page() -> HTMLResponse:
+        return HTMLResponse(
+            content=_DASHBOARD_PATH.read_text(encoding="utf-8"),
+            headers={
+                "Cache-Control": "no-store",
+                "Content-Security-Policy": _DASHBOARD_CSP,
+            },
+        )
+
+    @app.get("/dashboard/data")
+    def dashboard_data(
+        range_: Annotated[Literal["24h", "7d", "30d", "all"], Query(alias="range")] = "7d",
+    ) -> JSONResponse:
+        now = datetime.now(UTC)
+        dash_cfg = {
+            "lite_model": cfg.lite_model,
+            "frontier_model": cfg.frontier_model,
+            "route_mode": cfg.route_mode,
+        }
+        if not cfg.turn_log_path:
+            data = dashboard.summarise(
+                [],
+                0,
+                range_=range_,
+                now=now,
+                threshold=cfg.easy_threshold,
+                prices=None,
+                price_error=None,
+                log="off",
+                config=dash_cfg,
+                live_counts=dict(recorder.counts),
+            )
+            return JSONResponse(content=data, headers={"Cache-Control": "no-store"})
+
+        try:
+            loader = report.load_rotated if cfg.turn_log_max_bytes > 0 else report.load
+            rows, skipped = loader(cfg.turn_log_path)
+        except FileNotFoundError:
+            rows, skipped = [], 0
+
+        model = dashboard.price_model(
+            rows,
+            range_=range_,
+            now=now,
+            default_model=cfg.frontier_model,
+        )
+        prices: dict[str, float] | None = None
+        price_error: str | None = None
+        if model is not None:
+            prices, price_error = lookup_prices(model)
+
+        data = dashboard.summarise(
+            rows,
+            skipped,
+            range_=range_,
+            now=now,
+            threshold=cfg.easy_threshold,
+            prices=prices,
+            price_error=price_error,
+            log="on",
+            config=dash_cfg,
+            live_counts=dict(recorder.counts),
+        )
+        return JSONResponse(content=data, headers={"Cache-Control": "no-store"})
 
     async def route(request: Request, provider: str) -> Response:
         client: httpx.AsyncClient = request.app.state.http_client

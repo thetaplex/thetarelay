@@ -25,7 +25,7 @@ Do this step in its own terminal, and keep that terminal open while you use Pi.
 ```sh
 export OPENROUTER_API_KEY='your-openrouter-api-key'
 export THETARELAY_LITE_API_KEY="$OPENROUTER_API_KEY"
-THETARELAY_TURN_LOG=~/thetarelay-turns.jsonl thetarelay proxy --debug
+thetarelay proxy --debug
 ```
 
 Look in the proxy log for the model and the reason for each request.
@@ -71,7 +71,7 @@ pi --model thetarelay/auto
    curl http://127.0.0.1:8788/stats
    ```
 
-The file `~/thetarelay-turns.jsonl` has one line for each request, with the token counts and the
+The proxy writes one line for each request to the default turn log, with token counts and
 OpenRouter cost.
 
 ## Subscription logins
@@ -96,10 +96,11 @@ To use a Claude subscription with routing, use [Claude Code](claude-code.md) or
 ## See your savings
 
 ```sh
-thetarelay report ~/thetarelay-turns.jsonl
+thetarelay report
 ```
 
-See [Check your savings](check-your-savings.md).
+You can also open `http://127.0.0.1:8788/dashboard` while the proxy runs. See
+[Check your savings](check-your-savings.md).
 
 ## Optional tools
 
