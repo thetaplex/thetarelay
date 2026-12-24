@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import os
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlparse
 
@@ -11,6 +12,7 @@ from .bedrock import is_openai_frontier_model
 
 ANTHROPIC_URL = "https://api.anthropic.com"
 ANTHROPIC_VERSION = "2023-06-01"
+DEFAULT_TURN_LOG_MAX_BYTES = 50_000_000
 # Preset defaults; an explicit THETARELAY_* variable always wins.
 PRESETS = {
     "anthropic": {
@@ -32,6 +34,19 @@ def is_anthropic_url(url: str) -> bool:
 
 def is_openrouter_url(url: str) -> bool:
     return urlparse(url).hostname == "openrouter.ai"
+
+
+def default_turn_log() -> str:
+    """Default turn log path: $XDG_STATE_HOME/thetarelay/turns.jsonl or ~/.local/state/..."""
+    xdg = os.environ.get("XDG_STATE_HOME", "")
+    if xdg and Path(xdg).is_absolute():
+        base = Path(xdg)
+    else:
+        try:
+            base = Path.home() / ".local" / "state"
+        except RuntimeError:
+            return ""
+    return str(base / "thetarelay" / "turns.jsonl")
 
 
 def _env(name: str, default: str) -> str:
@@ -121,6 +136,11 @@ class RouterConfig:
     # Named bundle of defaults ("" or "anthropic"); see `PRESETS`.
     preset: str = ""
     turn_log_path: str = ""
+    # Also log model-written triage hints and shadow call targets, which can hold paths,
+    # commands or secrets.
+    turn_log_text: bool = False
+    # Rotate to `<path>.1` above this size; 0 = never.
+    turn_log_max_bytes: int = 0
     debug: bool = False
     enable_headroom_middleware: bool = True
 
@@ -173,6 +193,17 @@ class RouterConfig:
             mode, reason = "judge", "openai frontier model"
         else:
             mode, reason = cls.route_mode, "default"
+        raw_turn_log = os.environ.get("THETARELAY_TURN_LOG")
+        cleaned = "" if raw_turn_log is None else raw_turn_log.strip()
+        if raw_turn_log is None:
+            turn_log_path = default_turn_log()
+            turn_log_max_bytes = DEFAULT_TURN_LOG_MAX_BYTES if turn_log_path else 0
+        elif not cleaned or cleaned.lower() == "off":
+            turn_log_path = ""
+            turn_log_max_bytes = 0
+        else:
+            turn_log_path = str(Path(cleaned).expanduser())
+            turn_log_max_bytes = 0
         return cls(
             host=_env("THETARELAY_HOST", cls.host),
             port=_env_int("THETARELAY_PORT", cls.port),
@@ -201,7 +232,9 @@ class RouterConfig:
             shadow_share=_env_float("THETARELAY_SHADOW_SHARE", cls.shadow_share),
             escalate_on_stop=_env_bool("THETARELAY_ESCALATE_ON_STOP", cls.escalate_on_stop),
             lite_guard=_env("THETARELAY_LITE_GUARD", cls.lite_guard),
-            turn_log_path=_env("THETARELAY_TURN_LOG", ""),
+            turn_log_path=turn_log_path,
+            turn_log_text=_env_bool("THETARELAY_TURN_LOG_TEXT", cls.turn_log_text),
+            turn_log_max_bytes=turn_log_max_bytes,
             debug=_env_bool("THETARELAY_DEBUG", False),
             enable_headroom_middleware=_env_bool("THETARELAY_HEADROOM_MIDDLEWARE", True),
         )

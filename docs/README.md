@@ -16,6 +16,7 @@ agent and provider below.
 - [Use Amazon Bedrock](how-to/use-amazon-bedrock.md)
 - [Use a local lite model with Ollama](how-to/use-ollama.md)
 - [Compare a lite model in shadow mode](how-to/compare-in-shadow-mode.md)
+- [Use the dashboard](how-to/use-the-dashboard.md)
 - [Check your savings](how-to/check-your-savings.md)
 
 ## Reference

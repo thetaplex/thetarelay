@@ -138,6 +138,7 @@ def start_proxy(
         **base_proxy_env(),
         **arm_env,
         "THETARELAY_TURN_LOG": str(turn_log),
+        "THETARELAY_TURN_LOG_TEXT": "true",
     }
     proc = subprocess.Popen(
         [

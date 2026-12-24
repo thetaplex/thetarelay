@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Local web dashboard at `GET /dashboard`, with JSON at
+  `GET /dashboard/data?range=24h|7d|30d|all` (default `7d`). It shows routing totals, costs,
+  estimated savings, tokens, cache use, `P(easy)`, reasons, step groups, latency, errors,
+  models and conversation hashes. It never shows triage hints or shadow targets, and it has no
+  login.
+- `THETARELAY_TURN_LOG_TEXT` (default `false`) lets you opt in to writing `triage_hint` and
+  shadow `target` text to the turn log.
+- `thetarelay report` now takes an optional `PATH`. With no path, it reads the default turn
+  log and its rotated `.1` file.
+
+### Changed
+
+- The turn log is now on by default at `~/.local/state/thetarelay/turns.jsonl` (or
+  `$XDG_STATE_HOME/thetarelay/turns.jsonl` if absolute). The proxy prints the path at start
+  and expands `~` in custom paths. Above 50 MB, it rotates the default file to
+  `turns.jsonl.1`. It never rotates a path you name. Set `THETARELAY_TURN_LOG=off` (or empty)
+  to turn the log off.
+- `triage_hint` and shadow `target` now need `THETARELAY_TURN_LOG_TEXT=true`, even with a
+  custom log path. By default `triage_hint` is absent and `target` is `null`. `shadow.match`
+  still compares the real targets.
+- Because the turn log is on by default, `THETARELAY_SHADOW_SHARE` above 0 now sends shadow
+  requests without `THETARELAY_TURN_LOG`. On a paid lite tier, those shadow requests add cost.
+
 ## [0.5.0] - 2026-12-19
 
 ### Added

@@ -8,7 +8,7 @@ cost on the frontier tier alone.
 
 ### Requirement: Report from a turn log
 
-The command `thetarelay report <path>` SHALL print, per tier: requests, input, cached, cache
+The command `thetarelay report [path]` SHALL print, per tier: requests, input, cached, cache
 write and output tokens, and cost; and in total: actual cost, estimated frontier-only cost, and
 the saving as a percentage.
 
@@ -124,3 +124,21 @@ cost it cannot compute.
 
 - **WHEN** the report runs with `--offline` and no prices are given
 - **THEN** the frontier-only cost shows `n/a` and the actual cost is still shown
+
+### Requirement: Default turn log without a path
+
+When run with no `PATH` argument, `thetarelay report` SHALL read the default turn log
+(`~/.local/state/thetarelay/turns.jsonl`, or `$XDG_STATE_HOME/thetarelay/turns.jsonl` when
+`XDG_STATE_HOME` holds an absolute path), including its rotated `turns.jsonl.1` file when
+present.
+
+#### Scenario: No path includes rotated file
+
+- **WHEN** `thetarelay report` runs with no `PATH` and both `turns.jsonl.1` and `turns.jsonl`
+  exist in the default state directory
+- **THEN** the report combines lines from both files in its totals
+
+#### Scenario: Explicit path reads only that file
+
+- **WHEN** `thetarelay report custom.jsonl` runs
+- **THEN** the report reads `custom.jsonl` instead of the default log

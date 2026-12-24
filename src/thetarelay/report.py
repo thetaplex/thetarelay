@@ -17,7 +17,7 @@ def load(path: str | Path) -> tuple[list[dict[str, Any]], int]:
     """Return (rows, skipped): lines that are not JSON objects are skipped and counted."""
     rows: list[dict[str, Any]] = []
     skipped = 0
-    for raw in Path(path).read_text().splitlines():
+    for raw in Path(path).read_text(encoding="utf-8", errors="replace").splitlines():
         if not raw.strip():
             continue
         try:
@@ -28,6 +28,21 @@ def load(path: str | Path) -> tuple[list[dict[str, Any]], int]:
             rows.append(row)
         else:
             skipped += 1
+    return rows, skipped
+
+
+def load_rotated(path: str | Path) -> tuple[list[dict[str, Any]], int]:
+    """Read `<path>.1` (if it exists) then `<path>` (if it exists), using `load`."""
+    p = Path(path)
+    files = [f for f in (Path(f"{p}.1"), p) if f.exists()]
+    if not files:
+        raise FileNotFoundError(f"No such file: {p}")
+    rows: list[dict[str, Any]] = []
+    skipped = 0
+    for f in files:
+        part, bad = load(f)
+        rows.extend(part)
+        skipped += bad
     return rows, skipped
 
 
@@ -80,15 +95,15 @@ def _cost(row: dict[str, Any], discarded: bool = True) -> float | None:
     return sum(nums) if nums else None
 
 
-def build(
-    path: str | Path,
+def build_rows(
+    rows: list[dict[str, Any]],
+    skipped: int = 0,
     *,
     frontier_model: str | None = None,
     offline: bool = False,
     prices: dict[str, float] | None = None,
     client: httpx.Client | None = None,
 ) -> dict[str, Any]:
-    rows, skipped = load(path)
     tiers: dict[str, dict[str, Any]] = {}
     reasons: Counter[str] = Counter()
     no_cost = 0
@@ -162,6 +177,25 @@ def build(
         "prices_source": source,
         "price_error": price_error,
     }
+
+
+def build(
+    path: str | Path,
+    *,
+    frontier_model: str | None = None,
+    offline: bool = False,
+    prices: dict[str, float] | None = None,
+    client: httpx.Client | None = None,
+) -> dict[str, Any]:
+    rows, skipped = load(path)
+    return build_rows(
+        rows,
+        skipped,
+        frontier_model=frontier_model,
+        offline=offline,
+        prices=prices,
+        client=client,
+    )
 
 
 def _headline(
