@@ -19,6 +19,7 @@ from thetarelay.proxy import TurnRecorder
 @pytest.fixture(autouse=True)
 def _isolated_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.setenv("HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("USERPROFILE", str(tmp_path / "home"))  # Windows
     monkeypatch.delenv("XDG_STATE_HOME", raising=False)
     monkeypatch.delenv("THETARELAY_TURN_LOG", raising=False)
     monkeypatch.delenv("THETARELAY_TURN_LOG_TEXT", raising=False)
